@@ -1,0 +1,90 @@
+--- a/pc_optimizer/game_booster.py
++++ b/pc_optimizer/game_booster.py
+@@ -22,6 +22,7 @@
+ from .launcher_warmup import LauncherWarmup
+ from .network_priority import NetworkPriorityManager
+ from .cpu_game_profile import CpuGameProfile
++from .game_cpu_policy import GMOD_IMAGES, is_game_browser_helper, game_first_priorities, capped_background_priority
+ from .game_core_guard import GameCoreGuard
+ from .gpu_tuning import TuningGovernor
+ from .ue_presets import UePresets
+@@ -237,7 +238,8 @@
+ 
+ def build_desired_priorities(
+         all_procs: List[Tuple[int, str, str, bool, float]],
+-        protected_agent_pids: Optional[Set[int]] = None) -> Dict[int, Tuple[str, str, int]]:
++        protected_agent_pids: Optional[Set[int]] = None, game_first: bool = True,
++        helper_pids: Optional[Set[int]] = None) -> Dict[int, Tuple[str, str, int]]:
+     """Keep agent trees responsive; demote unrelated AI workers only during gaming."""
+     desired = {}
+     agents = protected_agent_pids or set()
+@@ -255,7 +257,7 @@
+             desired[pid] = (name, "AboveNormal", 5)
+         elif gaming and (lower in AI_NAMES or lower in GENERIC_AI_WORKERS):
+             desired[pid] = (name, "BelowNormal", 2)
+-    return desired
++    return game_first_priorities(desired, all_procs, agents, helper_pids, game_first)
+ 
+ 
+ GMOD_FIX_INTERVAL_S = 600
+@@ -537,12 +539,16 @@
+     def _cycle(self) -> None:
+         self._reload_settings()
+         live_games, all_procs, process_rows = [], [], []
++        game_helper_pids = set()
+         for p in psutil.process_iter(["pid", "name", "exe", "ppid"]):
+             try:
+                 name = p.info["name"] or ""
+                 exe = p.info.get("exe") or ""
+                 pid = p.info["pid"]
+                 is_game = is_game_process(name, exe)
++                if is_game and name.lower() in GMOD_IMAGES and is_game_browser_helper(name, p.cmdline()):
++                    is_game = False
++                    game_helper_pids.add(pid)
+                 from .process_metrics import readable_memory
+                 mem = readable_memory(p) if is_game else None
+                 ws_mb = round(mem.rss / (1024 * 1024), 1) if mem else 0
+@@ -642,7 +648,8 @@
+         except Exception as exc:
+             log.warning("GPU tuning governor failed: %s", exc)
+ 
+-        desired = build_desired_priorities(all_procs, protected_agent_pids) if self.enabled else {}
++        game_first = bool(self.settings.get("game_first_scheduling", True))
++        desired = build_desired_priorities(all_procs, protected_agent_pids, game_first, game_helper_pids) if self.enabled else {}
+         for pid in list(self._demoted_pids):
+             if pid not in desired:
+                 self._restore_one(pid)
+@@ -658,6 +665,11 @@
+                     old = None
+                 previous_cpu = low_level.get_cpu_priority(pid)
+                 previous_memory = low_level.get_memory_priority(pid)
++                if game_first and has_games and pid not in current_pids and pid in (protected_agent_pids | game_helper_pids):
++                    try:
++                        cpu = capped_background_priority(previous_cpu)
++                    except ValueError as exc:
++                        raise OSError(str(exc)) from exc
+                 if old is None:
+                     self._demoted_pids[pid] = dict(
+                         name=name, created=created, orig_cpu=previous_cpu, orig_mem=previous_memory)
+@@ -669,7 +681,7 @@
+                 actual_memory = low_level.get_memory_priority(pid)
+                 if actual_cpu != cpu or actual_memory != memory:
+                     raise OSError(f"verification readback was CPU={actual_cpu}, memory={actual_memory}")
+-                role = "agent" if pid in protected_agent_pids else "game" if memory == 5 else "background"
++                role = "game" if pid in current_pids else "game_helper" if pid in game_helper_pids else "agent" if pid in protected_agent_pids else "background"
+                 if role == "agent" and (previous_cpu != actual_cpu or previous_memory != actual_memory):
+                     log.info("Agent reliability: %s (PID %s) CPU %s -> %s, memory %s -> %s",
+                              name, pid, previous_cpu, actual_cpu, previous_memory, actual_memory)
+@@ -686,6 +698,12 @@
+             "available_ram_gb": round(available_gb, 2), "target_free_ram_gb": self.target_free_ram_gb,
+             "memory_relief": memory_relief, "launcher_warmup": self.last_warmup, "applied": applied, "failed": failed,
+             "background_performance": background_status,
++            "game_first_scheduling": {
++                "enabled": game_first, "active": bool(game_first and has_games and self.enabled),
++                "agents_at_normal_or_lower": sum(r["role"] == "agent" and r["cpu_priority"] in ("Normal", "BelowNormal", "Idle") for r in applied),
++                "helpers_at_normal_or_lower": sum(r["role"] == "game_helper" and r["cpu_priority"] in ("Normal", "BelowNormal", "Idle") for r in applied),
++                "failures": len(failed),
++            },
+             "limits": "Memory priority biases eviction; EmptyWorkingSet trims pages. Neither reserves RAM or guarantees ping.",
+         }
+         try:

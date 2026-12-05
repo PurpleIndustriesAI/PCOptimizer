@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Optimizer Performance and Network Roadmap</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--card:#161b22;--text:#e6edf3;--muted:#9da7b3;--accent:#58a6ff;--good:#3fb950;--warn:#d29922}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 Segoe UI,Arial,sans-serif}main{max-width:1400px;margin:auto;padding:28px}section{background:var(--card);border:1px solid #30363d;border-radius:10px;padding:20px;margin:16px 0}h1,h2,h3{line-height:1.25}h1{color:var(--accent)}h2{color:#bc8cff}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #30363d;padding:9px}th{color:var(--accent)}code{color:#a5d6ff}.note{border-left:4px solid var(--warn);padding-left:14px;color:var(--muted)}ul{padding-left:22px}small{color:var(--muted)}
+</style>
+</head>
+<body><main>
+<h1>Performance, Smoothness, and Network Roadmap</h1>
+<p>Purpose: pursue the player selected frame rate and smoothness target within a configured power budget while preserving evidence, reversibility, privacy, and game compatibility.</p>
+<section><h2>Release status, 28 October 2026</h2><p>Metrics, charts, optional GPU control, native WiFi readings, placement samples, and consented provider research are implemented in version 1.6.3. Router integration, cellular radio providers, and process scoped UDP tracing remain planned. See <a href="release_1_6_3.html">the release notes and limits</a>.</p></section><section><h2>Current Implementation</h2><ul>
+<li>PresentMon supplies application present timing for one process. No utilization estimate is accepted as FPS.</li>
+<li>Benchmark evidence includes frame count, capture duration, frame time percentiles, scene notes, focus, game state, hardware identity, sensor coverage, network path probes, and system load.</li>
+<li>GPU memory and engine counters provide a Windows fallback when NVIDIA sensors cannot initialize. Unsupported values remain unavailable.</li>
+<li>GMod validation covers Workshop and local archives. Structure checks and full payload verification are labeled separately.</li>
+<li>Media uses a responsive thumbnail grid. Original captures remain in place.</li>
+</ul></section>
+<section><h2>Adaptive Performance Controller</h2><table>
+<tr><th>Control</th><th>Default</th><th>Boundary</th></tr>
+<tr><td>Target FPS</td><td>60 or player selection</td><td>A measurement goal, never a guarantee</td></tr>
+<tr><td>Smoothness preference</td><td>Balanced</td><td>Changes tolerance for frame time variation, not game files</td></tr>
+<tr><td>GPU power ceiling</td><td>Player configured budget</td><td>Must remain inside driver reported minimum and maximum</td></tr>
+<tr><td>Adjustment interval</td><td>15 seconds</td><td>Prevents rapid oscillation</td></tr>
+<tr><td>Power step</td><td>5 watts</td><td>Bounded and logged</td></tr>
+<tr><td>Network jitter warning</td><td>20 ms</td><td>Warning threshold for ICMP evidence, not game packet loss</td></tr>
+</table><p>The controller requires fresh measured frames and an active benchmark. It can use supported vendor power controls without a shell. It cannot repeatedly request elevation. It cannot inject into games or MSI Afterburner. It cannot modify anti cheat components. CPU priority remains bounded by the existing game priority policy. Automatic affinity, memory, clock curve, and router changes are excluded until separate evidence and safeguards exist.</p></section>
+<section><h2>Charts and Player Controls</h2><p>The benchmark view charts retained samples for FPS, frame time, p99, CPU load, GPU load, VRAM, RAM, swap, power, temperatures, disk throughput, network throughput, gateway latency, reference latency, and successive jitter. Missing series remain gaps. Each chart displays its source, units, sample count, and time range.</p><p>Curve controls define target, tolerance, cooldown, power ceiling, and power step. Every automatic action records previous value, requested value, result, measured context, and timestamp. Manual and automatic modes use the same validated bounds.</p></section>
+<section><h2>Smoothness and Network RCA</h2><ul>
+<li>Compare frame time p95, p99, longest frames, and slow frame bursts instead of relying on average FPS.</li>
+<li>Separate gateway and reference ICMP paths. Retain replies, no reply rate, median, p95, maximum, and mean successive jitter.</li>
+<li>Correlate frame spikes with CPU, GPU, memory pressure, storage activity, focus changes, streaming state, and network events. Correlation remains a candidate until controlled repeats agree.</li>
+<li>Good average FPS and good average ping can coexist with poor felt experience. Short burst loss, jitter, frame pacing, background focus, and server state require separate evidence.</li>
+<li>Local game network priority can be checked and applied only through existing supported policy. Router quality of service is not assumed to help and is never changed silently.</li>
+</ul></section>
+<section><h2>Router and Crew Collaboration</h2><p>Planned read only discovery through the approved remote access channel: router model, firmware, link type, WiFi band, channel, channel width, negotiated rates, interface counters, and quality of service capabilities. Credentials and secrets must not enter benchmark files, HTML reports, commits, or chat logs.</p><p>Required from the player: the approved RAC target or crew channel, router make and model, and permission for read only router queries. Any configuration change requires a separate explicit request and rollback plan.</p></section>
+<section><h2>WiFi Sensing and Placement</h2><p>Phase one uses read only Windows wireless inventory where available: interface state, SSID privacy handling, band, channel, signal percent, and negotiated receive and transmit rates. RSSI in dBm is shown only when the platform supplies it. A percentage is never presented as a measured dBm value.</p><p>Placement sessions chart fresh signal samples with timestamps and labels. Benchmarks separately retain WiFi negotiated rates and ICMP evidence. The player marks locations with neutral labels such as Desk or Room A. Repeated measurements are required before recommending a location.</p></section>
+<section><h2>5G and LTE Sensing</h2><p>A provider interface will support Windows mobile broadband adapters that expose reliable metrics. Desired values include RSRP, RSRQ, SINR, RSSI, band, registration state, and data counters. Unsupported values remain unavailable. USB tethering and ordinary WiFi connected to a phone do not automatically expose cellular radio metrics.</p><p>Required from the player: whether the connection is built in mobile broadband, a USB modem, a phone tether, or WiFi only, plus the adapter model when available.</p></section>
+<section><h2>Location, Provider, and Outage Information</h2><p>Location access is disabled by default and requires a separate explicit opt in. Provider lookup and outage research require network access and are optional. Precise coordinates should not be stored in benchmark history. Prefer player supplied city or region and retain only the minimum needed for a recommendation. Recommendations must distinguish measured local problems from third party outage reports.</p><p>Required from the player: explicit choice to enable provider research, and an optional broad region. Do not enable Windows location services through the optimizer.</p></section>
+<section><h2>Security and Reliability Gates</h2><ul>
+<li>No injection, live game mutation, runtime decompilation, or anti cheat bypass.</li>
+<li>No downloaded utility executes without provenance, hash, argument, and privacy review.</li>
+<li>No hidden elevation, router authentication, location prompt, or external provider request.</li>
+<li>Automatic adjustments have bounded values, cooldowns, restoration behavior, visible status, and a complete local action log.</li>
+<li>UI tests cover narrow and wide layouts. Data tests cover missing sensors, stale frames, counter resets, malformed values, and process exit.</li>
+<li>Performance claims require three matching representative captures with at least 30 captured seconds and 1,000 measured frames each.</li>
+</ul></section>
+<section><h2>Delivery Phases</h2><table><tr><th>Phase</th><th>Deliverable</th><th>Exit evidence</th></tr>
+<tr><td>1</td><td>Reliable metrics, benchmark details, addon evidence, media grid, safety documentation</td><td>Unit tests and installed visual verification</td></tr>
+<tr><td>2</td><td>Charts, adaptive GPU power control, smoothness parameters, action history</td><td>Decision tests and no change tests for unsupported hardware</td></tr>
+<tr><td>3</td><td>WiFi inventory and placement charting</td><td>Read only adapter test and repeated location sessions</td></tr>
+<tr><td>4</td><td>Router and cellular providers</td><td>Capability specific tests with explicit approved access</td></tr>
+<tr><td>5</td><td>Optional provider and outage research</td><td>Consent test, privacy test, source labeling, and expiration of stale reports</td></tr>
+</table></section>
+<p class="note">This roadmap is a plan, not a claim that every future capability is complete. Unsupported sensors and unavailable remote access remain visible blockers.</p>
+</main></body></html>

@@ -1,0 +1,25 @@
+--- a/pc_optimizer/app.py
++++ b/pc_optimizer/app.py
+@@ -206,9 +206,11 @@
+         self.telemetry = telemetry.TelemetryCollector(interval=3.0)
+         self.telemetry.start()
+ 
++        from .game_status_mailbox import GameStatusMailbox
++        self._game_status_updates = GameStatusMailbox()
+         self.booster = game_booster.GameBooster(
+             check_interval=5.0,
+-            on_status_change=self._on_booster_status_change,
++            on_status_change=self._game_status_updates.publish,
+         )
+         self.booster.start()
+ 
+@@ -1563,6 +1565,9 @@
+             self._telemetry_after = self.after(POLL_MS, self._poll_telemetry_guard)
+ 
+     def _poll_telemetry(self) -> None:
++        games = self._game_status_updates.take()
++        if games is not None:
++            self._on_booster_status_change(games)
+         if hasattr(self, 'capture_status'):
+             self._update_capture_status()
+         if hasattr(self, 'bench_var'):

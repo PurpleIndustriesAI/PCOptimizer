@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PC Optimizer Research and Test Guide</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0d1117; --panel: #161b22; --text: #f0f6fc; --muted: #a8b3c1; --line: #30363d; --accent: #79c0ff; --good: #56d364; --warn: #d29922; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", Arial, sans-serif; }
+    main { max-width: 1180px; margin: auto; padding: 32px 24px 72px; }
+    h1, h2, h3 { line-height: 1.25; }
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    h2 { color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-top: 40px; }
+    h3 { margin-top: 26px; }
+    p, li { max-width: 100ch; }
+    a { color: var(--accent); }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code { background: #21262d; border-radius: 4px; padding: 2px 5px; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #090d12; border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+    .summary, .note, .warning, .good { background: var(--panel); border-left: 4px solid var(--accent); border-radius: 6px; padding: 14px 18px; margin: 18px 0; }
+    .warning { border-left-color: var(--warn); }
+    .good { border-left-color: var(--good); }
+    .muted { color: var(--muted); }
+    nav { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 22px; columns: 2; }
+    nav a { display: block; padding: 3px 0; text-decoration: none; }
+    table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 0.95rem; }
+    th, td { border: 1px solid var(--line); padding: 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); }
+    .tag { display: inline-block; border: 1px solid var(--line); border-radius: 12px; padding: 1px 9px; margin: 2px 4px 2px 0; color: var(--muted); font-size: 0.85rem; }
+    @media (max-width: 700px) { main { padding: 20px 14px; } nav { columns: 1; } table { display: block; overflow-x: auto; } }
+    @media print { body { background: white; color: black; } nav, .summary, .note, .warning, .good { background: white; } h2, a { color: #0645ad; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PC Optimizer Research and Test Guide</h1>
+    <p class="muted">Sanitized local reference. Version 1.1. Prepared 27 October 2026.</p>
+    <div class="summary"><strong>Purpose:</strong> reproduce the research and validation methods used during game performance repair without repeating broad trial and error. This file contains no account names, email addresses, personal paths, cloud remote names, authentication data, or private message content.</div>
+    <span class="tag">Local only</span><span class="tag">No scripts</span><span class="tag">No network requests</span><span class="tag">No tracking</span>
+  </header>
+
+  <nav aria-label="Contents">
+    <a href="#rules">1. Evidence and safety rules</a>
+    <a href="#method">2. Repeatable research method</a>
+    <a href="#frames">3. Frame capture and FPS</a>
+    <a href="#focus">4. Background FPS root cause</a>
+    <a href="#memory">5. RAM and paging</a>
+    <a href="#network">6. Ping and network priority</a>
+    <a href="#addons">7. GMod addons and errors</a>
+    <a href="#display">8. Borderless and orientation</a>
+    <a href="#controller">9. Controller and upgrades</a>
+    <a href="#backup">10. Backup coordination</a>
+    <a href="#remote">11. Streaming and input</a>
+    <a href="#notifications">12. Important notifications</a>
+    <a href="#release">13. Release and privacy tests</a>
+    <a href="#results">14. Verified result ledger</a>
+    <a href="#recipes">15. Quick diagnostic recipes</a>
+    <a href="#template">16. Evidence record template</a>
+    <a href="#thirdparty">17. Third party tool evaluation</a>
+    <a href="#hangs">18. Hang ownership and application ledger</a>
+    <a href="#workflow">19. Persistent optimize workflow</a>
+    <a href="#lowlevel">20. Low level game state and latest GMod evidence</a>
+  </nav>
+
+  <section id="rules">
+    <h2>1. Evidence and safety rules</h2>
+    <h3>Evidence hierarchy</h3>
+    <ol>
+      <li><strong>Direct observation:</strong> process state, configuration readback, binary content, measured frames, system counters, and test output.</li>
+      <li><strong>Supported inference:</strong> a cause consistent with direct observations and a documented mechanism.</li>
+      <li><strong>Unresolved hypothesis:</strong> a plausible cause that still needs a controlled test.</li>
+      <li><strong>Outcome:</strong> a claim supported by sufficient before and after evidence under matched conditions.</li>
+    </ol>
+    <p>Never turn an inference into an improvement claim without matched measurements. A responsive window is not proof of higher FPS. Lower ICMP latency is not proof of lower game server latency. Memory priority is not proof that a specific byte entered the paging file.</p>
+    <h3>Safety invariants</h3>
+    <ul>
+      <li>Do not terminate a game, stream, backup, or remote access process to complete maintenance.</li>
+      <li>Do not edit a running game configuration. Record a deferred state and apply it after the game closes.</li>
+      <li>Do not inject input, steal focus, open visible terminals, or change security controls for convenience.</li>
+      <li>Back up before writing. Use atomic replacement, bounded file sizes, symbolic link refusal, and exact readback.</li>
+      <li>Change only the setting supported by evidence. Preserve resolution, refresh rate, display mode, and unrelated configuration.</li>
+      <li>Do not weaken authentication, firewall rules, application control, or platform protections to make a test pass.</li>
+      <li>Record what was not tested. An unavailable measurement remains unavailable.</li>
+    </ul>
+    <div class="warning"><strong>Performance limit:</strong> operating system priority can bias scheduling, eviction, and network handling. It cannot reserve a fixed amount of RAM, force a router to honor DSCP, remove every background FPS cap, or guarantee a frame rate.</div>
+  </section>
+
+  <section id="method">
+    <h2>2. Repeatable research method</h2>
+    <ol>
+      <li><strong>Define the symptom:</strong> low FPS, focus loss throttle, ping spike, repeated input, hang, wrong resolution, missing alert, or incomplete backup.</li>
+      <li><strong>Freeze the comparison:</strong> record game build, map, scene, graphics, resolution, refresh rate, display mode, focus, streaming state, and other load.</li>
+      <li><strong>Capture the live baseline:</strong> inspect the actual process and active configuration before changing anything.</li>
+      <li><strong>Check mechanism support:</strong> verify that the installed build exposes the proposed setting. Do not rely on an old guide for a new game build.</li>
+      <li><strong>Form one hypothesis:</strong> choose the smallest reversible change that tests that hypothesis.</li>
+      <li><strong>Test in isolation:</strong> use temporary directories and fixture processes for unit tests. Never experiment on the only live configuration.</li>
+      <li><strong>Deploy only when safe:</strong> confirm that no affected game is running and that dependent jobs will not be interrupted.</li>
+      <li><strong>Read back the result:</strong> verify file contents, process priority, policy state, heartbeat, and failure counts.</li>
+      <li><strong>Measure the outcome:</strong> repeat matched captures. Keep negative and inconclusive results.</li>
+      <li><strong>Commit the reviewed change:</strong> one logical fix per commit, relevant tests first, only intended files staged.</li>
+    </ol>
+    <h3>Minimum research record</h3>
+    <p>Store a sanitized JSON or text record with the symptom, observations, hypothesis, exact change, safety checks, test command, test result, live readback, limitations, and rollback location. Replace usernames and personal paths with role based placeholders.</p>
+  </section>
+
+  <section id="frames">
+    <h2>3. Frame capture and FPS research</h2>
+    <h3>What the earlier diagnostics established</h3>
+    <ul>
+      <li>Synthetic FPS derived from GPU activity or display refresh is not a measured game frame rate.</li>
+      <li>A report with zero measured frames cannot support average FPS, low percentile, or p99 claims.</li>
+      <li>A short capture can contain frames while still failing the controlled duration requirement.</li>
+      <li>Menu, loading, gameplay, foreground, and background captures are different populations.</li>
+      <li>PresentMon application present timing is not displayed FPS or generated FPS.</li>
+      <li>A single run cannot attribute an improvement to an optimizer change.</li>
+    </ul>
+    <h3>Required capture procedure</h3>
+    <ol>
+      <li>Use the same game build, scene, settings, display mode, and streaming state.</li>
+      <li>Enter explicit scene and settings notes before capture.</li>
+      <li>Record actual PresentMon frames for at least 30 measured seconds and at least 1000 frames.</li>
+      <li>Record focus once per second. Reject mixed focus captures for controlled comparison.</li>
+      <li>Repeat the same foreground scene three times and the same background scene three times.</li>
+      <li>Save frame count, measured duration, average FPS, 1 percent low, p95 and p99 frame time, slow frames, focus counts, policy state, and capture errors.</li>
+      <li>Compare distributions and variance, not only averages. Report contradictory runs.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_frame_capture.py tests/test_benchmark.py tests/test_benchmark_diagnostics.py tests/test_performance_audit.py</code></pre>
+    <h3>Automatic rejection rules</h3>
+    <table>
+      <tr><th>Condition</th><th>Required interpretation</th></tr>
+      <tr><td>Zero frames or missing frame file</td><td>No usable measured capture</td></tr>
+      <tr><td>Less than 30 measured seconds</td><td>Insufficient for controlled diagnosis</td></tr>
+      <tr><td>Less than 1000 frames</td><td>Insufficient sample depth for this protocol</td></tr>
+      <tr><td>Missing scene or settings notes</td><td>Not comparable</td></tr>
+      <tr><td>Mixed foreground and background samples</td><td>Reject for focus comparison</td></tr>
+      <tr><td>Different map, scene, graphics, or build</td><td>Do not attribute causation</td></tr>
+    </table>
+  </section>
+
+  <section id="focus">
+    <h2>4. Background FPS root cause and test</h2>
+    <h3>Root cause found</h3>
+    <p>A GMod engine update removed the legacy <code>engine_no_focus_sleep</code> control and introduced <code>fps_max_nofocus</code> with a restrictive default. Local scans of both installed engine binaries found the new control and did not find the old control. CS2 retained <code>engine_no_focus_sleep</code> in its installed engine binary.</p>
+    <p>The reversible policy therefore uses <code>fps_max_nofocus "0"</code> for supported GMod builds and <code>engine_no_focus_sleep "0"</code> for supported CS2 builds. It edits only a marked autoexec block and defers changes while the relevant game is running.</p>
+    <h3>How to replicate support discovery</h3>
+    <ol>
+      <li>Discover the install through the Steam library manifest rather than a hard coded personal path.</li>
+      <li>Read candidate engine binaries as bytes.</li>
+      <li>Search for both legacy and current control names.</li>
+      <li>Record which binary contains each string. String presence proves support discovery, not the resulting FPS.</li>
+      <li>Inspect the current autoexec and identify only optimizer managed blocks.</li>
+    </ol>
+    <pre><code>from pathlib import Path
+
+engine = Path(r"&lt;discovered engine binary&gt;")
+data = engine.read_bytes()
+for name in (b"fps_max_nofocus", b"engine_no_focus_sleep"):
+    print(name.decode(), name in data)</code></pre>
+    <h3>Configuration safety tests</h3>
+    <ul>
+      <li>Preserve unrelated settings and original line endings.</li>
+      <li>Run the update twice and prove the second update is identical.</li>
+      <li>Refuse symbolic links and files larger than 1 MiB.</li>
+      <li>Keep one backup, write atomically, and verify exact readback.</li>
+      <li>Remove only the managed block during rollback.</li>
+      <li>Prove no write occurs while each supported game process is active.</li>
+      <li>Verify that new installations default to the policy being disabled.</li>
+    </ul>
+    <pre><code>python -m pytest -q tests/test_background_performance.py tests/test_priority_enforcement.py tests/test_game_presets.py</code></pre>
+    <div class="warning">Removing an engine throttle does not prove equal foreground and background FPS. DWM composition, GPU power state, game caps, rendering load, and display pacing can still differ. Use the six capture protocol above.</div>
+  </section>
+
+  <section id="memory">
+    <h2>5. RAM, priority, and paging research</h2>
+    <h3>Policy established by live readback</h3>
+    <ul>
+      <li>Games receive High CPU priority and memory priority 5, including unfocused games.</li>
+      <li>Non game applications receive BelowNormal CPU priority and memory priority 2 when game mode is active.</li>
+      <li>Streaming, remote access, browsers, AI workers, and backup processes are not silently exempt.</li>
+      <li>Protected system processes and the optimizer itself are excluded.</li>
+      <li>Original state is restored by process identity and creation time, not by PID alone.</li>
+      <li>Repeated working set trimming was removed. Relief is bounded and never represented as a permanent RAM reservation.</li>
+    </ul>
+    <h3>Test method</h3>
+    <ol>
+      <li>Create fixture processes with recorded creation times.</li>
+      <li>Start game mode and read back CPU and memory priority for game and non game roles.</li>
+      <li>Remove foreground focus and verify that the game retains its priority.</li>
+      <li>Recycle a PID and confirm that stale state is not applied to the new process.</li>
+      <li>End the fixture game and verify restoration.</li>
+      <li>Simulate access denial and confirm that failures are logged without affecting protected processes.</li>
+      <li>Check live diagnostics for zero unexpected enforcement failures.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_game_booster.py tests/test_priority_enforcement.py tests/test_low_level.py</code></pre>
+    <p><strong>Correct claim:</strong> memory priority biases which pages Windows evicts first. <strong>Incorrect claim:</strong> the optimizer reserves physical RAM or guarantees that named applications reside in the paging file.</p>
+  </section>
+
+  <section id="network">
+    <h2>6. Ping spikes and network priority</h2>
+    <h3>Research findings</h3>
+    <p>Scoped DSCP 46 policy was applied to the active game, with foreground game preference and periodic readback. Backup throughput was clamped while a game was active and restored afterward. One multi target ICMP sample showed no packet loss and no adapter error or discard delta. That sample did not prove the game server route was healthy.</p>
+    <h3>Diagnostic sequence</h3>
+    <ol>
+      <li>Measure gateway and an independent reference during the same window.</li>
+      <li>Record loss, median, p95, maximum, and jitter. Label every value as ICMP.</li>
+      <li>Record game telemetry separately. Do not substitute ICMP for server latency.</li>
+      <li>Check adapter errors and discards before and after the sample.</li>
+      <li>Read back scoped QoS policy, DSCP value, process identity, and unexpected removals.</li>
+      <li>Read back backup bandwidth through its actual control API. Some APIs require POST even for status.</li>
+      <li>Repeat during an actual spike and mark concurrent downloads, streaming, and other load.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_network_path.py tests/test_priority_enforcement.py</code></pre>
+    <div class="warning">DSCP requests priority. Routers and service providers may ignore or rewrite it. QoS cannot guarantee lower ping, and a local gateway test cannot isolate a distant game server route.</div>
+  </section>
+
+  <section id="addons">
+    <h2>7. GMod addon, hang, and Lua research</h2>
+    <h3>Findings and corrected assumptions</h3>
+    <ul>
+      <li>Legacy Workshop <code>.bin</code> files can be valid LZMA containers. Extension alone does not establish corruption.</li>
+      <li>A confirmed CRC mismatch requires payload verification and a safe repair path.</li>
+      <li>Pending Steam downloads must not be quarantined as corrupt.</li>
+      <li>Server owned Lua defects cannot be repaired by changing a local client file.</li>
+      <li>A 32 bit process and virtual address pressure can contribute to instability, but they do not explain every hang.</li>
+      <li>Console tails must not be aligned with screenshots unless their timestamps establish alignment.</li>
+    </ul>
+    <h3>Addon test method</h3>
+    <ol>
+      <li>Build tiny valid GMA fixtures and legacy LZMA fixtures.</li>
+      <li>Verify header parsing and payload CRC independently.</li>
+      <li>Modify one payload byte and require CRC rejection.</li>
+      <li>Simulate a pending download and require preservation.</li>
+      <li>Quarantine only after the game closes, then verify backup and restoration.</li>
+      <li>Repeat the repair request and prove that it does not duplicate work.</li>
+      <li>Fill the bounded queue and prove that additional content is not removed.</li>
+      <li>Change the repaired archive and confirm that cached failure state is invalidated.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_gmod_health.py tests/test_gmod_runtime.py tests/test_incidents.py</code></pre>
+    <h3>Hang evidence</h3>
+    <p>Capture Windows responding state, process bitness, virtual address pressure, grouped engine errors, frame gaps, focus, and concurrent memory pressure. Keep server full, reserved slot, network, addon, and Lua causes separate.</p>
+  </section>
+
+  <section id="display">
+    <h2>8. Borderless mode and orientation</h2>
+    <h3>Implementation findings</h3>
+    <p>Graphics presets and orientation transitions must preserve borderless mode in both orientations. A window resize alone does not prove that the game viewport changed. Display settings must not be silently replaced during a performance repair.</p>
+    <h3>Round trip test</h3>
+    <ol>
+      <li>Record initial monitor, resolution, refresh rate, orientation, and display mode.</li>
+      <li>Test a fixed scene with clear HUD, geometry, and mouse alignment references.</li>
+      <li>Move to the destination monitor and wait for a stable transition.</li>
+      <li>Verify borderless mode, viewport, aspect ratio, HUD, field of view, and input alignment.</li>
+      <li>Return to the original monitor and verify the same properties again.</li>
+      <li>Measure frame times separately. Do not claim FPS improvement from a successful resize.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_game_orientation.py tests/test_orientation_transitions.py tests/test_display_manager.py tests/test_game_presets.py</code></pre>
+  </section>
+
+  <section id="controller">
+    <h2>9. Persistent controller and safe upgrades</h2>
+    <h3>Research findings</h3>
+    <p>A stale heartbeat and dead recorded PID identified a controller that was no longer running. A second task instance correctly refused to compete for the single controller mutex. Recovery required one controlled task restart after confirming that no current controller existed. No game, stream, backup, or AI process was stopped.</p>
+    <h3>Upgrade procedure</h3>
+    <ol>
+      <li>Confirm that no affected game is running.</li>
+      <li>Record installed version, controller PID, heartbeat age, task state, active policy, and failure count.</li>
+      <li>Stop only the labeled controller task and confirm process exit.</li>
+      <li>Install the tested package without changing unrelated dependencies.</li>
+      <li>Apply settings through the application API, not by racing another settings writer.</li>
+      <li>Start the same task once and verify the new PID, version, fresh heartbeat, and zero new failures.</li>
+      <li>Verify policy and backup coordination readback. Do not infer success from a task launch alone.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_monitor.py tests/test_autostart_and_cli.py tests/test_priority_enforcement.py</code></pre>
+  </section>
+
+  <section id="backup">
+    <h2>10. Backup coordination and completion</h2>
+    <h3>Research findings</h3>
+    <p>Small file packing completed in bounded archives. Large file upload remained active, so final backup verification remained pending. During game activity, the upload rate was reduced rather than stopping the backup. The normal rate was preserved separately so a temporary clamp would not become the restored rate.</p>
+    <h3>Reliable backup test</h3>
+    <ol>
+      <li>Record source scope and exclusion rules without exposing personal file names in shared reports.</li>
+      <li>Track bytes, files, checks, errors, retries, and active transfers.</li>
+      <li>Verify game mode clamps bandwidth and idle mode restores the intended normal rate.</li>
+      <li>Never kill or restart an active upload merely to complete an unrelated task.</li>
+      <li>Require the final verification manifest to state <code>VERIFIED</code>.</li>
+      <li>Do not call a backup complete while transfer progress or final validation is pending.</li>
+    </ol>
+  </section>
+
+  <section id="remote">
+    <h2>11. Streaming, repeated input, and clipboard</h2>
+    <p>Streaming and remote access remain subject to game resource policy. Updated remote access binaries were built but not deployed over an active stream. Live elimination of repeated characters therefore remained unverified. Clipboard behavior must be tested only in a controlled session, not by injecting input into a game.</p>
+    <h3>Acceptance procedure</h3>
+    <ol>
+      <li>Deploy only after the active stream ends.</li>
+      <li>Use a disposable text target and test one physical key press at a time.</li>
+      <li>Test press, release, repeat, focus loss, modifier combinations, and reconnect.</li>
+      <li>Verify Print Screen, text, images, and native file clipboard formats separately.</li>
+      <li>Check for stale clipboard ownership and repeated synthetic events.</li>
+      <li>Do not claim a live fix until normal use acceptance passes.</li>
+    </ol>
+  </section>
+
+  <section id="notifications">
+    <h2>12. Important notifications during optimization</h2>
+    <p>Per application notifications had been explicitly disabled in Windows while global notifications remained enabled. The corrective action was to enable the application sender and banners, retain the default sound, and avoid reading or forwarding message content. Game optimization must not disable these alerts.</p>
+    <h3>Verification method</h3>
+    <ol>
+      <li>Read global and per application notification state.</li>
+      <li>Back up only the relevant nonsensitive setting.</li>
+      <li>Enable the specific sender and banner setting without changing unrelated applications.</li>
+      <li>Read both values back.</li>
+      <li>Verify delivery with the next real notification. A registry readback alone is not an end to end delivery test.</li>
+    </ol>
+  </section>
+
+  <section id="release">
+    <h2>13. Release, security, and privacy tests</h2>
+    <h3>Developer release checklist</h3>
+    <ol>
+      <li>Run the complete test suite and the focused safety suite after final edits.</li>
+      <li>Build every promised archive and fail visibly if a platform archive is missing.</li>
+      <li>Open every ZIP, wheel, and tarball. Check CRC or member readability.</li>
+      <li>Scan file names and contents for credentials, private keys, tokens, personal configuration, and accidental local data.</li>
+      <li>Record file sizes and SHA 256 hashes.</li>
+      <li>Review <code>git diff --check</code>, staged files, commit identity, branch, and destination.</li>
+      <li>Create one logical commit per fix and tag the reviewed release.</li>
+      <li>If remote authorization fails, preserve the local release and report the block. Never switch identities or bypass access control.</li>
+    </ol>
+    <pre><code>python -m pytest -q
+python -m py_compile build_all_releases.py
+git diff --check
+git status --short</code></pre>
+    <h3>Sanitization checklist</h3>
+    <ul>
+      <li>Replace personal paths with <code>&lt;install root&gt;</code>, <code>&lt;workspace&gt;</code>, or <code>&lt;game config&gt;</code>.</li>
+      <li>Remove account names, email addresses, cloud remote identifiers, device names, and private message content.</li>
+      <li>Keep application names and technical setting names when required for reproduction.</li>
+      <li>Keep measured counts and test outcomes when they do not identify private content.</li>
+      <li>Use no external scripts, images, fonts, analytics, forms, or network links in this HTML file.</li>
+    </ul>
+  </section>
+
+  <section id="results">
+    <h2>14. Verified result ledger</h2>
+    <table>
+      <tr><th>Area</th><th>Observed result</th><th>Remaining limit</th></tr>
+      <tr><td>Background policy</td><td>Supported controls identified from installed binaries. Reversible manager and toggle implemented.</td><td>Equal FPS requires matched live captures.</td></tr>
+      <tr><td>Automated tests</td><td>Version 1.6.1 completed all 174 collected tests in one complete run. The interface tests use real Tk widgets. Preference and shared state fixtures are isolated from live application data.</td><td>Fixture success does not replace live acceptance.</td></tr>
+      <tr><td>Responsive interface</td><td>Process and benchmark feedback now use full width rows with resize aware wrapping. Session titles and verdicts wrap independently. The complete benchmark page scrolls to lower diagnostics. Four layout regressions verify hierarchy, width limits, and scrolling. Installed process and benchmark pages were visually checked at standard and expanded heights.</td><td>Synthetic input did not move the installed Tk view or switch tabs. Visible mouse scrolling and the remaining tabs still need interactive acceptance.</td></tr>
+      <tr><td>Launch resolution</td><td>GMod startup and registry profiles match the native primary landscape display at 1920 by 1080. Automatic launch uses actual primary dimensions. The closed CS2 profile was reconciled from 1080 by 1920 portrait to 1920 by 1080 landscape. Readback confirmed landscape dimensions and borderless mode.</td><td>Next launch acceptance remains pending for CS2. No game was launched or modified while running.</td></tr>
+      <tr><td>Live game priority</td><td>High CPU priority, memory priority 5, scoped QoS, and zero enforcement failures were read back.</td><td>No guaranteed RAM, ping, or FPS outcome.</td></tr>
+      <tr><td>Background configuration</td><td>Live edits were deferred while the game remained active.</td><td>Deployment and next launch verification remain separate.</td></tr>
+      <tr><td>Release archives</td><td>Seven archives passed integrity checks and private data scans. Windows packaging omission fixed.</td><td>Remote publication was blocked by authorization state.</td></tr>
+      <tr><td>Backup</td><td>Upload remained active. One file had an MD5 mismatch, its failed destination copy was removed, and rclone marked the pass for retry while other files continued.</td><td>The failed item needs a successful retry and source plus destination validation. Final verification was not complete.</td></tr>
+      <tr><td>Remote input</td><td>Build artifacts existed and active streaming was preserved.</td><td>Live repeated key and clipboard acceptance remained pending.</td></tr>
+      <tr><td>Notifications</td><td>Application delivery and banner settings read back as enabled with default sound.</td><td>Next real alert completes delivery verification.</td></tr>
+    </table>
+  </section>
+
+  <section id="recipes">
+    <h2>15. Quick diagnostic recipes</h2>
+    <h3>Game is slow only when unfocused</h3>
+    <p>Check engine support, managed autoexec state, game running state, focus timeline, and borderless mode. Apply after exit, restart, then run three matched foreground and three matched background captures.</p>
+    <h3>Game has ping spikes</h3>
+    <p>Capture gateway, reference, game telemetry, adapter counters, QoS readback, and backup bandwidth during the same incident. Do not change hardware or security settings from ICMP alone.</p>
+    <h3>Game has low FPS in every state</h3>
+    <p>Require a valid gameplay capture first. Compare scene, graphics, frame time percentiles, CPU and GPU evidence, memory pressure, and display mode. Change one variable and repeat three times.</p>
+    <h3>Game hangs or reports Lua errors</h3>
+    <p>Separate Windows hang state, process bitness, address pressure, addon CRC, engine errors, and server owned Lua errors. Do not quarantine downloads or claim a client fix for a server defect.</p>
+    <h3>Game changes resolution incorrectly</h3>
+    <p>Save the original display state, preserve borderless mode, inspect stable monitor transitions, and test both directions. Keep performance and viewport validation separate.</p>
+    <h3>Optimizer update is ready but a game is open</h3>
+    <p>Wait. Do not restart the controller or edit game configuration. Keep live priority active and deploy only after the game closes.</p>
+  </section>
+
+  <section id="template">
+    <h2>16. Sanitized evidence record template</h2>
+    <pre><code>{
+  "symptom": "&lt;observable problem&gt;",
+  "game_build": "&lt;version or build identifier&gt;",
+  "scene_settings": "&lt;matched scene and graphics notes&gt;",
+  "baseline_observations": [],
+  "hypothesis": "&lt;one testable cause&gt;",
+  "mechanism_evidence": [],
+  "change": "&lt;smallest reversible change&gt;",
+  "safety_checks": ["game_closed", "backup_created", "atomic_write", "readback"],
+  "automated_tests": {"command": "", "passed": 0, "failed": 0},
+  "live_readback": {},
+  "frame_evidence": {
+    "captures_per_state": 3,
+    "seconds_per_capture_minimum": 30,
+    "frames_per_capture_minimum": 1000,
+    "mixed_focus_rejected": true
+  },
+  "result": "&lt;improved, unchanged, inconclusive, or blocked&gt;",
+  "limitations": [],
+  "rollback": "&lt;sanitized backup reference&gt;"
+}</code></pre>
+    <div class="good"><strong>Replication rule:</strong> preserve the method even when the result is inconclusive. A well recorded negative result prevents another round of unnecessary trial and error.</div>
+  </section>
+
+  <section id="thirdparty">
+    <h2>17. Third party tool evaluation and PC reconstruction</h2>
+    <h3>Audited source identity</h3>
+    <table>
+      <tr><th>Tool</th><th>Observed source</th><th>Decision at this checkpoint</th></tr>
+      <tr><td>REA</td><td><code>rea-agents</code> 6.8.0, commit <code>d6f88becd531cabafca1d968b89cf7fc77a80041</code>.</td><td>Static PE inspection is suitable for local evidence. Deep native analysis still requires a verified runtime and provider.</td></tr>
+      <tr><td>decomp.wtf</td><td><code>decompnet</code> 0.10.6, commit <code>575b4a30ed481ff5497dfb9ce4f599368a95a04a</code>.</td><td>Do not integrate for installed Windows GMod reconstruction. Its platform table marks PC reconstruction from scratch as coming.</td></tr>
+    </table>
+    <h3>Verified isolated REA result</h3>
+    <ul>
+      <li>An isolated Node 24.22.1 runtime was used. The production dependency audit reported zero known vulnerabilities after the compatible <code>fast-uri</code> 3.1.9 resolution and the Zod version override. Dependency scripts remained disabled during installation.</li>
+      <li>REA 6.8.0 completed read only PE import inspection of a copied GMod engine library: 10 imported DLLs and 418 imported functions with complete import table coverage. This is static import evidence, not proof that any imported function executes at runtime.</li>
+      <li>Certificate inspection decoded one PKCS 7 entry and four certificates with complete table coverage. This operation does not verify Authenticode, certificate chains, timestamps, or digest coverage.</li>
+      <li>The inspected copy remained 5,694,800 bytes with SHA 256 <code>f722107111c4301a329badf43b039d776e061cae5f9f8ab5013adb4e06709394</code> after analysis. No target bytes were modified and no game process was injected or executed.</li>
+      <li>REA states that target parsing receives the caller permissions and that its private runtime is not a sandbox. The dependency audit and unchanged hash do not constitute a complete safety proof.</li>
+    </ul>
+    <h3>Remaining provider and reconstruction limits</h3>
+    <ul>
+      <li>REA health checks pass for Node and the Windows x64 host, but Hopper, Ghidra, IDA, and Kuna are not configured. Deep native pseudocode or decompilation therefore remains unavailable.</li>
+      <li>The native self test reports <code>Read Windows path attributes failed [D:\] (Win32 87): The parameter is incorrect.</code> Installing Java or Ghidra cannot repair that separate native failure.</li>
+      <li>decomp.wtf is discontinued and archived. Its Windows installer creates a WSL environment, updates can use the network, and optional collaboration can create a Cloudflare tunnel. None of those actions were enabled.</li>
+      <li>Source inspection confirms that the generic object importer expects ELF objects. Its from scratch import path dispatches supported console formats, not Windows PE files. The Win32 catalog and Ghidra drafting code support existing public decompilation projects; they do not add a PC from scratch importer.</li>
+      <li>Consequently, decomp.wtf cannot reconstruct installed GMod from its Windows binaries in this audited version. No reconstruction was attempted or claimed, and the tool was not integrated into game enforcement.</li>
+    </ul>
+    <h3>Repeatable isolated evaluation</h3>
+    <ol>
+      <li>Record repository commit, package version, license, archive state, and clean working tree status.</li>
+      <li>Read installer and provider source before execution. Do not run a remote installer through a shell.</li>
+      <li>Use a workspace local runtime with dependency scripts disabled during installation. Review the dependency audit and apply only a compatible advisory fix.</li>
+      <li>Verify runtime version, provider version, target SHA 256 before and after analysis, and unchanged source bytes.</li>
+      <li>Analyze an immutable copy with a bounded read only operation. Never inject into a running game or modify its live process.</li>
+      <li>Keep resource heavy analysis deferred while a game is active. Record output coverage, truncated results, missing symbols, and provider limitations.</li>
+      <li>Integrate only the smallest suitable adapter. A disassembly or pseudocode result is not a rebuildable game, a performance patch, or proof of lower ping.</li>
+    </ol>
+    <div class="warning"><strong>PC reconstruction boundary:</strong> continuing an existing public PC decompilation project is not the same as reconstructing an installed PC game from scratch. The audited decomp.wtf source supports the former in limited projects and explicitly marks the latter as unfinished. Do not relabel one as the other.</div>
+  </section>
+
+  <section id="hangs">
+    <h2>18. Hang ownership, crash evidence, and application ledger</h2>
+    <h3>Latest observed incident</h3>
+    <p>A screenshot showed GMod with a generic Windows not responding dialog, approximately 19 FPS, and 126 ms game ping. A later process readback found the 64 bit GMod main window responding. No matching GMod crash or hang event was present in the inspected Windows application log. The screenshot establishes a transient hang observation, not a process crash or a proven root cause.</p>
+    <p>The same inspection found an older Kimi <code>RADAR_PRE_LEAK_64</code> memory pressure warning. Its timestamp did not align with the screenshot, so it is not evidence that Kimi caused the GMod hang or that GMod caused a Kimi failure.</p>
+    <h3>End Process safety</h3>
+    <ul>
+      <li>The Windows dialog is generated by the operating system. Its End Process button terminates the application that owns the hung window. It is not a Windows restart button.</li>
+      <li>The optimizer does not click that button, terminate the application, suppress the dialog, or disable Windows Error Reporting.</li>
+      <li>Lite incidents now record the owner executable and PID with the hang observation. The ledger warns about the effect of End Process and keeps the underlying cause marked unproven until correlated evidence exists.</li>
+      <li>Console counts without timestamps remain general evidence. Do not assign old Lua, material, sound, or entity errors to a new screenshot.</li>
+    </ul>
+    <h3>HTML application ledger</h3>
+    <p>The controller writes <code>optimization-ledger.json</code> and <code>optimization-ledger.html</code> in its per user data directory. Gaming Tools opens the HTML view. Up to 250 meaningful transitions are retained rather than writing every monitoring cycle.</p>
+    <table>
+      <tr><th>Status</th><th>Meaning</th></tr>
+      <tr><td>Verified optimized policy</td><td>Listed CPU, memory, network, and requested background policy readbacks passed. Performance outcomes remain unproven.</td></tr>
+      <tr><td>Configured for next launch</td><td>A supported engine setting was written while the game was closed.</td></tr>
+      <tr><td>Restart required</td><td>A running game preserved its configuration and needs a close plus restart.</td></tr>
+      <tr><td>Needs attention</td><td>A priority, QoS, engine policy, or incident check requires diagnosis.</td></tr>
+    </table>
+    <p>Game entries include verified High CPU priority and memory priority 5. Requested background roles include Moonlight, remote access, backup, and AI applications, with BelowNormal CPU priority and memory priority 2 when game mode is active. Backup entries include the active bandwidth clamp. The ledger uses executable names only, escapes all rendered text, refuses symbolic link replacement, and contains no scripts or remote resources.</p>
+    <pre><code>python -m pytest -q tests/test_optimization_ledger.py tests/test_incidents.py tests/test_gmod_runtime.py</code></pre>
+  </section>
+
+  <section id="workflow">
+    <h2>19. Persistent optimize and developer workflow</h2>
+    <ol>
+      <li>When asked to optimize, establish the mechanism and evidence first. Use REA or decomp.wtf only when current source capabilities fit the target.</li>
+      <li>For unfamiliar or repeated repairs, retain a sanitized procedure so later work does not repeat broad trial and error.</li>
+      <li>Make the smallest reversible change. Do not terminate games, inject input, open visible terminals, weaken security, or hide errors to obtain a pass.</li>
+      <li>Comment nonobvious code decisions, bound stored data, escape HTML, and keep diagnostics from interrupting enforcement or restoration.</li>
+      <li>Run focused tests and the complete suite. Record failed tests and unmeasured outcomes instead of concealing them.</li>
+      <li>Update the HTML guide and application ledger with actions, verified states, deferred work, and remaining limits.</li>
+      <li>Create focused dated and versioned commits with detailed notes. Stage only intended files and preserve unrelated work.</li>
+      <li>Scan releases for private content. No personal paths, credentials, private messages, or personal email addresses belong in public artifacts. The configured Git identity and its GitHub no reply address are permitted.</li>
+      <li>Push only after verification. If GitHub refuses access, preserve the local commit and report the block without changing identity or bypassing controls.</li>
+    </ol>
+  </section>
+
+  <section id="lowlevel">
+    <h2>20. Low level game state and latest GMod evidence</h2>
+    <h3>New correlated Windows evidence</h3>
+    <p>Three recent Windows Error Reporting records identify <code>GDIObjectLeak</code> in <code>gmod_win64.exe</code>. This confirms that Windows detected a GDI resource leak condition in the 64 bit game process. It does not identify which engine path or addon allocated the objects, and it does not prove that every low FPS or ping incident shares that cause.</p>
+    <p>A supplied gameplay screenshot separately showed approximately 11 FPS and 244 ms game ping. Another showed a generic not responding dialog during loading. The dialog reports the owning application state and offers to terminate that application; it is not a Windows restart dialog. No End Process action was taken by the optimizer.</p>
+    <h3>Texture and Lua classification</h3>
+    <ul>
+      <li>A pink interface element indicates an unresolved material in that custom interface. Required server content, mounted content, and archive integrity must be checked separately. Do not delete all downloads or hide material errors.</li>
+      <li>The error window shows repeated <code>CreateConVar</code> argument type errors in server supplied gamemode Lua. The client optimizer cannot correctly rewrite that server code. A clean local map can distinguish local addon conflicts from server owned defects.</li>
+      <li>Not enough memory messages in the same interface are evidence to correlate with process and GDI counters. They are not proof that the 16 GiB system RAM capacity is the root cause.</li>
+      <li>The 64 bit image is confirmed by the process executable name and Windows event identity. A Steam launch preference cannot convert an already running 32 bit process, so future readbacks must continue to record image bitness.</li>
+    </ul>
+    <h3>Benchmark implementation</h3>
+    <p>Each benchmark now samples game process memory statistics, virtual memory, thread count, handle count, GDI objects, USER objects, visible window response, CPU priority, memory priority, and image bitness once per second. Up to 600 states are retained beside the hardware samples and measured PresentMon frames. The summary reports maxima, GDI growth, and responding or hung observations without claiming causation.</p>
+    <p>Static build evidence records executable size, image bitness, and SHA 256. If the operator explicitly configures <code>PC_OPTIMIZER_REA_COMMAND</code> with a <code>{target}</code> placeholder, a bounded read only REA command can add import coverage. Its output is reduced to technical counts and limitations, target hashes are compared afterward, and local paths are excluded. REA runs asynchronously so it cannot delay frame capture startup.</p>
+    <div class="warning"><strong>Anti cheat boundary:</strong> runtime FPS comes from external PresentMon events. Hardware and game state come from public telemetry, process, and window APIs. The optimizer does not read raw game memory contents, inject code, patch binaries, attach a debugger, or bypass anti cheat. No monitoring design can honestly guarantee an account enforcement outcome.</div>
+    <pre><code>python -m pytest -q tests/test_game_state.py tests/test_rea_evidence.py tests/test_benchmark.py tests/test_benchmark_diagnostics.py tests/test_performance_audit.py</code></pre>
+  </section>
+
+  <section id="telemetryrca">
+    <h2>21. Telemetry refresh RCA and visible validation</h2>
+    <h3>Observed failure and mechanism</h3>
+    <p>On 27 October 2026 the interface showed zero VRAM while RAM and CPU values and process rows remained blank. The GPU fallback supplied <code>power_watts: None</code>. The refresh method formatted that value as a number, raised an exception, and stopped before the later RAM, CPU, and process updates. A GPU sensor gap therefore caused a misleading whole dashboard failure.</p>
+    <h3>Bounded correction</h3>
+    <ul>
+      <li>Unavailable GPU wattage now renders as <code>N/A</code> rather than a fabricated number.</li>
+      <li>A refresh guard logs unexpected exceptions with the application logger and schedules the next refresh.</li>
+      <li>Initial, hidden, periodic, and action requested refreshes use the same guard. The guard does not suppress the original exception or claim that missing telemetry is valid hardware data.</li>
+    </ul>
+    <h3>Replication and acceptance</h3>
+    <ol>
+      <li>Use a telemetry fixture with GPU wattage set to <code>None</code> and known RAM, CPU, and process values.</li>
+      <li>Call the same guarded refresh entry point used by the interface. Verify <code>N/A</code>, the known RAM and CPU values, a process table update, and another scheduled refresh.</li>
+      <li>Inject one controlled unexpected refresh exception in the fixture. Verify that it is logged and that another refresh is scheduled.</li>
+      <li>With every game closed, deploy the tested package and open the actual interface. Visually verify GPU fallback text, real RAM and CPU values, and populated process rows. Capture the visible result. Unit fixtures and process readbacks alone do not prove rendering.</li>
+    </ol>
+    <pre><code>python -m pytest -q tests/test_telemetry_ui.py tests/test_io_meter.py tests/test_telemetry.py</code></pre>
+  </section>
+
+  <section id="enforcementreview">
+    <h2>22. Match cancellation and anti cheat safety review</h2>
+    <p>A later CS2 screenshot reported that VACNet had cancelled a match after detecting irregular gameplay. This establishes match cancellation only. It does not establish an account ban, the component responsible, or a causal connection to the optimizer. No enforcement outcome can be guaranteed.</p>
+    <p>Active game optimization was disabled for review. Network policy read back as restored. No game, debugger, injector, REA worker, or PresentMon worker remained active at the final process check. CS2 closed before a default priority restoration call, so that call made no change and no CS2 process was left demoted by this review.</p>
+    <p>The supported boundary remains external telemetry, public process state, and startup configuration. Do not read raw game memory contents, inject code, attach a debugger, write live game state, patch binaries, or attempt an anti cheat bypass. Keep active optimization suspended until its live policy is explicitly reviewed.</p>
+  </section>
+
+  <section id="upstreamrca">
+    <h2>23. CS2 upstream ping RCA and traffic controls</h2>
+    <h3>Measured evidence</h3>
+    <p>Three 60 second external captures were attempted during an active CS2 process. The first completed capture found 3.33 percent reference loss, 97 ms at the 95th percentile, and a 193 ms maximum. Gateway discovery was missing because its Windows query exceeded 3 seconds. A later capture with the confirmed gateway found 11.67 percent reference loss while the gateway had 0 percent loss and a 1 ms median. A comparison with backup traffic nearly paused found 1.67 percent reference loss, 252 ms at the 95th percentile, and a 302 ms maximum.</p>
+    <p>These runs are not matched proof of improvement. Traffic state and upstream conditions varied. ICMP does not measure the CS2 server route. The observations support a fault beyond the local Ethernet link and do not establish that backup traffic caused the spikes.</p>
+    <h3>Counter correction</h3>
+    <p>Initial all interface counters included non internet traffic and appeared to show several MB per second of sending. Physical default route interface counters later matched the backup cap during the baseline and showed much lower sending during the near pause comparison. Local adapter output queue length was zero. Always identify the default route interface before attributing internet traffic.</p>
+    <h3>Safe action and diagnostics repair</h3>
+    <ul>
+      <li>The independent backup guard limits upload to 250 KB per second during a game and restores 2.2 MB per second afterward. This controls contention without changing the game.</li>
+      <li>Windows gateway discovery now allows 8 seconds for a cold networking service. Missing local data must not be replaced with a guessed gateway.</li>
+      <li>Active game optimization remains suspended. DSCP, process priority, DNS changes, and memory trimming cannot repair upstream packet loss or guarantee game server ping.</li>
+      <li>For the next incident, retain three matched 60 second gateway and reference captures, physical interface counters, backup rate, and the game reported server region and latency. Provide sanitized loss evidence to the ISP if the upstream pattern repeats.</li>
+    </ul>
+  </section>
+
+  <section id="v162acceptance">
+    <h2>24. Version 1.6.2 capture, telemetry, safety, and display acceptance</h2>
+    <h3>Deferred benchmark lifecycle</h3>
+    <p>The benchmark toggle can now arm before a game starts. Scene and settings notes remain mandatory. While waiting, no session identifier, start timestamp, frame worker, or saved benchmark exists. Game detection starts the real timestamp and PID scoped capture under the same lock used by cancellation. Cancelling the waiter returns a cancelled result and saves nothing. Controlled comparisons still require at least 30 seconds and 1,000 measured frames, with three matched runs before attributing improvement.</p>
+    <h3>Truthful VRAM fallback</h3>
+    <p>The preferred NVIDIA query failed with NVML initialization error 255. Windows GPU dedicated memory counters returned usable usage values. The fallback selects the greatest measured dedicated usage and reports its source. A visible acceptance capture showed 1,216 MiB used with total capacity and percentage marked N/A. The truncated <code>Win32_VideoController AdapterRAM</code> value is never used as capacity. Missing clocks, temperature, power, utilization, and capacity remain N/A rather than zero or stock values.</p>
+    <h3>Observable safety validation</h3>
+    <p>The Safety and Analysis tab checks the actual PresentMon argument builder for PID scope and disabled input tracking. It inspects configured REA arguments for an explicit target placeholder, shell operators, attachment, injection, debugging, and memory mutation flags. Validation never executes REA. Static evidence remains disk only and bounded. Live game decompilation, runtime patching, and PC reconstruction are unsupported. COMPLIANT describes only these checks and cannot guarantee acceptance by any anti cheat vendor.</p>
+    <h3>Display automation warning and future RCA</h3>
+    <p>The owner reports that resolution and side display swapping remain unreliable. Both controls are now visibly labelled experimental, with a wrapping warning and independent persistent disable checkboxes. The current design coordinates game configuration, window placement, monitor topology, and asynchronous Windows events rather than one verified transaction. This is a design risk, not a proven single root cause. No new display behavior is claimed as fixed in this version.</p>
+    <ol>
+      <li>For a future reproduction, record the game executable, launch configuration, window style, source and target monitor identities, DPI, orientation, and the exact Windows shortcut.</li>
+      <li>Capture an ordered event log around the shortcut, including configuration writes, display change events, window bounds, foreground changes, and readbacks after the display stabilizes.</li>
+      <li>Repeat the same transition with each automation independently disabled. This separates side routing from orientation adaptation without changing both variables together.</li>
+      <li>A future fix should use one bounded transition owner, verify the final monitor and client area, and restore the prior valid state on failure. Acceptance requires repeated transitions in both directions on the real monitor topology.</li>
+    </ol>
+    <h3>Icon, memory, backup, and test evidence</h3>
+    <p>The packaged lightning ICO and PNG are included in application packages and applied through Tk, native window icons, and shell metadata. Fresh main, monitor, benchmark, and safety captures showed a nonblank taskbar icon and compact control labels. Background memory relief remains best effort. Protected processes and anti cheat related names stay excluded, and Windows controls final page residency.</p>
+    <p>The maintained optimizer suite passed 185 tests. The separate backup application passed 19 reliability tests. Its live upload was still active at approximately 59.6 GiB of 174.2 GiB, 34 percent, with one retryable MD5 mismatch and no final verification file. The backup is therefore not validated. Do not interrupt its copy, check, small file verification, or source inventory passes.</p>
+    <pre><code>python -m pytest -q tests
+python -m pytest -q test_backup_guard.py test_game_activity.py test_monitor_paths.py test_smallfiles_verification.py</code></pre>
+  </section>
+
+  <footer>
+    <p class="muted">This guide is a local technical reference. It does not transmit data or execute code. Commands are examples for a prepared source workspace, not instructions to run against unknown paths.</p>
+  </footer>
+</main>
+</body>
+</html>

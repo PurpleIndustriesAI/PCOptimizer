@@ -1,0 +1,47 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.venv/
+env/
+venv/
+ENV/
+
+# Testing & Cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local state & logs
+settings.json
+benchmarks.json
+*.log
+*.tmp
+
+# PyInstaller / Build outputs
+build/
+dist/
+releases/
+build_staging/
+*.egg-info/
+
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+client_secret*.json
+credentials*.json
+token*.json
+*.dpapi
+
+
+archive/

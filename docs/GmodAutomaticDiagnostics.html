@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GMod Automatic Diagnostics and Material Fallback Repair (2026-11-10)</title>
+<style>
+:root { --bg:#f4f5fa; --card:#ffffff; --ink:#182032; --muted:#5a657d; --line:#d8dbea; --accent:#2563eb; --ok:#0f766e; --warn:#b45309; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0f1420; --card:#171e2e; --ink:#e6e9f2; --muted:#9aa5be; --line:#2d374d; --accent:#60a5fa; --ok:#2dd4bf; --warn:#fbbf24; }
+}
+body { font:16px/1.6 system-ui, Segoe UI, sans-serif; margin:0; padding:24px; max-width:1040px; margin-inline:auto; background:var(--bg); color:var(--ink); }
+header, section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px 24px; margin:16px 0; }
+h1 { font-size:2rem; margin:0 0 8px; }
+h2 { font-size:1.35rem; margin:0 0 12px; }
+.meta { color:var(--muted); font-size:0.95rem; }
+table { border-collapse:collapse; width:100%; font-size:14.5px; margin-top:10px; }
+th, td { border-bottom:1px solid var(--line); padding:10px; text-align:left; vertical-align:top; }
+code { font:13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; background:rgba(127,127,127,0.12); padding:2px 6px; border-radius:5px; }
+svg { width:100%; max-width:860px; height:auto; display:block; margin:12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>GMod Automatic Diagnostics and Material Fallback Repair</h1>
+  <p class="meta">Updated 10 November 2026. Prior 2 November 2026 revision archived in <code>docs/archive/GmodAutomaticDiagnostics-20261102.html</code>.</p>
+  <p><strong>Plain language summary:</strong> PC Optimizer watches Garry's Mod console logs, Steam Workshop downloads, and missing material errors automatically. When Workshop NPCs or player models look for Half Life 2 citizen eye and mouth materials inside <code>group01</code> through <code>group03m</code> subfolders, Optimizer automatically provisions fallback <code>.vmt</code> files that point to the built in Half Life 2 textures so the game never stalls scanning 84 Workshop archives on every frame. It also archives older incident and benchmark records into <code>archive/</code> so disk writes stay small and fast.</p>
+</header>
+
+<section>
+  <h2>Missing VMT Error Breakdown in <code>console.log</code> (80.99 MB, 752,456 Errors)</h2>
+  <svg viewBox="0 0 820 220" role="img" aria-label="Missing VMT error counts before fallback provisioning">
+    <rect x="0" y="0" width="820" height="220" rx="10" fill="none"/>
+    <text x="16" y="28" fill="currentColor" font-weight="bold" font-size="15">Per-Frame Missing VMT Errors Before Automatic Shim Provisioning</text>
+    <text x="16" y="64" fill="currentColor" font-size="13">male/group01/eyeball_l.vmt</text>
+    <rect x="230" y="48" width="440" height="22" rx="4" fill="#ef4444"/>
+    <text x="680" y="64" fill="currentColor" font-size="13">262,394</text>
+    <text x="16" y="98" fill="currentColor" font-size="13">male/group01/eyeball_r.vmt</text>
+    <rect x="230" y="82" width="440" height="22" rx="4" fill="#ef4444"/>
+    <text x="680" y="98" fill="currentColor" font-size="13">262,394</text>
+    <text x="16" y="132" fill="currentColor" font-size="13">male/group01/mouth.vmt</text>
+    <rect x="230" y="116" width="364" height="22" rx="4" fill="#f97316"/>
+    <text x="604" y="132" fill="currentColor" font-size="13">217,198</text>
+    <text x="16" y="166" fill="currentColor" font-size="13">jerma985/jermasusimproved.vmt</text>
+    <rect x="230" y="150" width="24" height="22" rx="4" fill="#eab308"/>
+    <text x="264" y="166" fill="currentColor" font-size="13">9,744</text>
+    <text x="16" y="200" fill="currentColor" font-size="13">After 97 VMT/VTF shims applied</text>
+    <rect x="230" y="184" width="6" height="22" rx="3" fill="#10b981"/>
+    <text x="246" y="200" fill="currentColor" font-weight="bold" font-size="13">0 new errors (118.16 FPS restored)</text>
+  </svg>
+</section>
+
+<section>
+  <h2>Automatic Repair Mechanisms</h2>
+  <table>
+    <thead>
+      <tr><th>Component</th><th>What It Detects</th><th>Automatic Action</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>gmod_repair.ensure_citizen_vmt_fallbacks()</code></td>
+        <td>Missing <code>mouth.vmt</code>, <code>eyeball_l.vmt</code>, <code>eyeball_r.vmt</code>, <code>glint.vmt</code>, and pupil VMTs in <code>male/group01..03m</code> and <code>female/group01..03m</code>, plus <code>glasswindow_frosted.vmt</code></td>
+        <td>Automatically writes 77 fallback <code>.vmt</code> shims referencing valid <code>hl2_misc_dir.vpk</code> base textures; runs every 10 minutes via <code>GameBooster._gmod_fixes()</code> and during <code>gmod_doctor --fix</code></td>
+      </tr>
+      <tr>
+        <td><code>store._archive_excess_benchmarks()</code></td>
+        <td>Active <code>benchmarks.json</code> exceeding <code>MAX_ACTIVE_BENCHMARKS = 40</code> sessions (was 264 sessions, 36.35 MB)</td>
+        <td>Moves older superseded sessions into <code>%LOCALAPPDATA%\PCOptimizerrchiveenchmarks-archive-YYYYMM.json</code>, shrinking active file to 6.20 MB</td>
+      </tr>
+      <tr>
+        <td><code>perf_overlay.py</code> (<code>PerfWarningEvaluator</code> &amp; <code>PerfWarningOverlay</code>)</td>
+        <td>Low FPS, P99/max frame spikes, window freezes, or high server UDP ping / packet loss</td>
+        <td>Displays a click-through, non-activating <strong>70% opacity red text warning</strong> in the lower-right display corner explaining <strong>WHY</strong> the spike occurred, and logs every event to <code>perf-warnings.jsonl</code> and <code>perf-warnings.log</code></td>
+      </tr>
+      <tr>
+        <td><code>gmod_repair.auto_validation()</code></td>
+        <td>3+ repeated missing content messages for Steam owned assets</td>
+        <td>Queues one deferred <code>steam://validate/4000</code> after GMod exits (24 hour cooldown)</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pc-optimizer",
+  "displayName": "PC Optimizer & Gaming Resource Allocator",
+  "version": "1.7.0",
+  "description": "Low-level process memory management, GPU VRAM/wattage throttling (< 275W safe on 300W PSU), anti-cheat diagnostics, real-time FPS/ping/latency benchmarks, and multi-monitor side display routing for Command Core.",
+  "author": "PurpleIndustriesAI",
+  "entryPoints": {
+    "cli": "pc-optimizer",
+    "gui": "pc-optimizer-gui",
+    "crew": "pc-optimizer-crew"
+  },
+  "suggestedPrompts": [
+    "Flush all non-game background apps to pagefile before loading map",
+    "Check current system wattage and enforce 270W safe power cap",
+    "Diagnose UEFI Secure Boot, TPM 2.0, and Memory Integrity for Anti-Cheat",
+    "Start a performance benchmark recording session",
+    "Sweep clutter windows off the main gaming display to the side screen"
+  ],
+  "skills": [
+    {
+      "name": "pc-optimizer",
+      "path": "skills/pc-optimizer/SKILL.md",
+      "description": "Mission-critical hardware power capping, low-level process memory compaction, and gaming telemetry."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "pc-optimizer",
+  "displayName": "PC Optimizer & Gaming Resource Allocator",
+  "version": "1.7.0",
+  "description": "Low-level gaming resource allocator for Command Core: real-RAM/CPU prioritization for the active game, paging-file delegation of background apps, PSU power-safety caps, anti-cheat UEFI diagnostics, measured FPS/ping benchmarks, and side-display routing.",
+  "author": "PurpleIndustriesAI",
+  "tags": [
+    "windows",
+    "gaming",
+    "performance",
+    "benchmark",
+    "hardware",
+    "cli"
+  ],
+  "highlights": [
+    "Prioritizes real physical RAM and CPU cycles for the active game; delegates background apps, AI models and browsers to the paging file",
+    "Measured FPS, 1% lows and ping from PresentMon and native counters, never synthesized values",
+    "PSU power-safety caps and anti-cheat UEFI/Secure Boot/TPM diagnostics (VAN9003)",
+    "Routes new apps and auxiliary windows to a side display so the main gaming display stays clear",
+    "Headless CLI and crew interface for agent control; 100% offline hardware and temperature inspection"
+  ],
+  "useCases": [
+    "Free real RAM and CPU for a game without closing the agent apps you rely on.",
+    "Record repeatable FPS, 1% low and ping benchmarks for a game session.",
+    "Diagnose why an anti-cheat blocks launch (Secure Boot, TPM 2.0, Memory Integrity).",
+    "Keep popups and new windows off the primary gaming display."
+  ],
+  "skills": [
+    "skills/pc-optimizer"
+  ],
+  "permissions": {},
+  "entryPoints": {
+    "cli": "pc-optimizer",
+    "gui": "pc-optimizer-gui",
+    "crew": "pc-optimizer-crew"
+  },
+  "license": "MIT",
+  "minCodexCrewVersion": "0.7.0"
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatic GMod CPU and Background Performance (2026-11-10)</title>
+<style>
+:root { --bg:#f4f5fa; --card:#ffffff; --ink:#182032; --muted:#5a657d; --line:#d8dbea; --accent:#2563eb; --ok:#0f766e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0f1420; --card:#171e2e; --ink:#e6e9f2; --muted:#9aa5be; --line:#2d374d; --accent:#60a5fa; --ok:#2dd4bf; }
+}
+body { font:16px/1.6 system-ui, Segoe UI, sans-serif; margin:0; padding:24px; max-width:1040px; margin-inline:auto; background:var(--bg); color:var(--ink); }
+header, section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px 24px; margin:16px 0; }
+h1 { font-size:2rem; margin:0 0 8px; }
+h2 { font-size:1.35rem; margin:0 0 12px; }
+.meta { color:var(--muted); font-size:0.95rem; }
+table { border-collapse:collapse; width:100%; font-size:14.5px; margin-top:10px; }
+th, td { border-bottom:1px solid var(--line); padding:10px; text-align:left; vertical-align:top; }
+code { font:13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; background:rgba(127,127,127,0.12); padding:2px 6px; border-radius:5px; }
+svg { width:100%; max-width:860px; height:auto; display:block; margin:12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Automatic GMod CPU and Background Performance</h1>
+  <p class="meta">Updated 10 November 2026. Prior 2 November 2026 revision archived in <code>docs/archive/GmodCpuPerformance-20261102.html</code>.</p>
+  <p><strong>Plain language summary:</strong> Garry's Mod depends heavily on one primary CPU thread and defaults to sleeping 50 milliseconds per frame (20 FPS cap) when you click a window on another monitor. PC Optimizer now enforces both <code>fps_max_nofocus 0</code> and <code>engine_no_focus_sleep 0</code> in <code>autoexec.cfg</code>, repairs <code>mat_queue_mode "-2"</code> in <code>config.cfg</code>, excludes Chromium helper processes from game counts, and immediately confines multi core background CPU spikes (<code>&gt;= 200%</code> of one core) to background CPU sets with EcoQoS and Very Low I/O priority.</p>
+</header>
+
+<section>
+  <h2>Live Measured GMod Performance: Before vs After (10 November 2026, PID 34980)</h2>
+  <svg viewBox="0 0 820 200" role="img" aria-label="Before and after FPS and P99 frame time comparison">
+    <text x="16" y="28" fill="currentColor" font-weight="bold" font-size="15">PresentMon Measured Frame Rate and 99th Percentile Frame Time</text>
+    <text x="16" y="68" fill="currentColor" font-size="13">Average FPS (Before: 5.6 FPS)</text>
+    <rect x="260" y="52" width="24" height="22" rx="4" fill="#ef4444"/>
+    <text x="292" y="68" fill="currentColor" font-size="13">5.6 FPS (7 FPS on net_graph)</text>
+    <text x="16" y="102" fill="currentColor" font-size="13">Average FPS (After: 118.16 FPS)</text>
+    <rect x="260" y="86" width="460" height="22" rx="4" fill="#10b981"/>
+    <text x="728" y="102" fill="currentColor" font-weight="bold" font-size="13">118.16 FPS</text>
+    <text x="16" y="142" fill="currentColor" font-size="13">P99 Frame Time (Before: 265.25 ms)</text>
+    <rect x="260" y="126" width="420" height="22" rx="4" fill="#f97316"/>
+    <text x="688" y="142" fill="currentColor" font-size="13">265.25 ms</text>
+    <text x="16" y="176" fill="currentColor" font-size="13">P99 Frame Time (After: 13.67 ms)</text>
+    <rect x="260" y="160" width="22" height="22" rx="4" fill="#10b981"/>
+    <text x="292" y="176" fill="currentColor" font-weight="bold" font-size="13">13.67 ms (19.4x lower)</text>
+  </svg>
+</section>
+
+<section>
+  <h2>Key Protections Active During Gameplay</h2>
+  <table>
+    <thead>
+      <tr><th>Protection</th><th>Mechanism</th><th>Verified State</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Multicore &amp; Unfocused FPS</td>
+        <td><code>gmod_mcore_test 1</code>, <code>mat_queue_mode 2</code>, <code>fps_max_nofocus 0</code>, <code>engine_no_focus_sleep 0</code> in <code>autoexec.cfg</code> and <code>config.cfg</code></td>
+        <td><code>applied</code> / <code>active</code></td>
+      </tr>
+      <tr>
+        <td>Game Thread HighQoS &amp; Priority</td>
+        <td><code>AboveNormal</code> (<code>32768</code>), Memory Priority <code>5</code>, HighQoS, AC Processor Boost (<code>159.3%</code> of base clock)</td>
+        <td><code>verified</code> (<code>busy_thread_pct: 91.7%</code>, down from <code>99.6%</code>)</td>
+      </tr>
+      <tr>
+        <td>Extreme Burst Hog Guard</td>
+        <td><code>EXTREME_HOG_CPU_PCT = 200.0</code> in <code>GameCoreGuard</code> + shared HTTP client &amp; 300s cache in <code>D:\odysseus\src\model_discovery.py</code></td>
+        <td><code>PID 17596</code> confined to cores <code>[8..11]</code>, <code>EcoQoS=True</code>, <code>IO_PRIORITY_VERY_LOW</code></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+</body>
+</html>
