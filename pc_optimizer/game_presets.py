@@ -49,7 +49,7 @@ GAME_PROFILES: Dict[str, Dict[str, Any]] = {
                 "setting": "Refresh Rate",
                 "recommended_value": "144 Hz (or highest monitor support)",
                 "importance": "HIGH",
-                "reason": "Unlocks full hardware refresh rate on gaming displays (e.g. LG UltraGear 27GL650F).",
+                "reason": "Unlocks full hardware refresh rate on high refresh rate gaming displays (e.g. a 144 Hz monitor).",
             },
             {
                 "setting": "Anti-Aliasing",

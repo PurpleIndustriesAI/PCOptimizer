@@ -80,7 +80,6 @@ Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams | ForE
 
 CONNECTIONS = {0: 'VGA', 4: 'DVI', 5: 'HDMI', 6: 'LVDS', 10: 'DisplayPort',
                11: 'Embedded DisplayPort', 15: 'Miracast', 16: 'Indirect wired', 17: 'Indirect virtual'}
-LG_SOURCE = 'https://www.lg.com/us/monitors/lg-27gl650f-b-gaming-monitor'
 NVIDIA_SOURCE = 'https://nvidia.custhelp.com/app/answers/detail/a_id/4764/'
 
 
@@ -99,13 +98,11 @@ def recommendations(display):
         notes.append('No higher progressive refresh mode is advertised at the current resolution.')
     feature = 'VRR capability unverified. Active G SYNC or FreeSync state is unavailable through this inventory.'
     source = None
-    if '27GL650F' in model.upper():
-        feature = 'LG specifies 144 Hz, Adaptive Sync and NVIDIA G SYNC Compatible support. Active VRR remains unverified.'
-        source = LG_SOURCE
-        if maximum and maximum < 144:
-            notes.append('The connected path exposes less than the LG specification. Check the cable, adapter, monitor input and GPU output.')
-        if display.get('connection') != 'DisplayPort':
-            notes.append('For this generation of NVIDIA Adaptive Sync monitors, a direct DisplayPort connection is the preferred verification path.')
+    if maximum and maximum > current.get('hz', 0) and display.get('connection') != 'DisplayPort':
+        source = NVIDIA_SOURCE
+        notes.append('The driver advertises a higher refresh mode than is active. Check the cable, '
+                     'adapter, monitor input and GPU output; for NVIDIA Adaptive Sync monitors a direct '
+                     'DisplayPort connection is the preferred verification path.')
     if display.get('virtual'):
         notes.append('This is a virtual or indirect display. Its mode does not establish the physical panel capability.')
     if 'basic display' in display.get('adapter', '').lower():
