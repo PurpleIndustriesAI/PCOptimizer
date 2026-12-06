@@ -32,8 +32,8 @@ BULK_PROCESSES = frozenset({'steam.exe', 'steamwebhelper.exe', 'epicgameslaunche
 
 
 def _hidden(cmd):
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=5, creationflags=flags).stdout
+    from . import quiet_exec
+    return quiet_exec.run(cmd, capture_output=True, text=True, timeout=5).stdout
 
 
 def stats(samples):

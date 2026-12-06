@@ -374,9 +374,9 @@ class Journal:
 # ---------- elevation ----------
 
 def _run_hidden(cmd):
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
+    from . import quiet_exec
     try:
-        return subprocess.run(cmd, creationflags=flags, timeout=300).returncode
+        return quiet_exec.run(cmd, timeout=300).returncode
     except subprocess.TimeoutExpired:
         return 124
 

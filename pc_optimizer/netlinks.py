@@ -87,8 +87,8 @@ def parse_links(rows):
 
 
 def _run_hidden(cmd):
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
-    return subprocess.check_output(cmd, text=True, timeout=20, creationflags=flags)
+    from . import quiet_exec
+    return quiet_exec.check_output(cmd, text=True, timeout=20)
 
 
 def discover(run=_run_hidden):

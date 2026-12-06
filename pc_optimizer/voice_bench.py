@@ -264,8 +264,8 @@ def default_seconds(state_path=None, boot_time=None):
 # ---------------------------------------------------------------- recording
 
 def _hidden(cmd, **kw):
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
-    return subprocess.Popen(cmd, creationflags=flags, **kw)
+    from . import quiet_exec
+    return quiet_exec.Popen(cmd, **kw)
 
 
 def record(game, seconds, folder):
