@@ -6,7 +6,7 @@
 //! device resetting. Written to the same sound-events.jsonl the Python app reads.
 
 use windows::core::w;
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, RegisterClassW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
@@ -52,12 +52,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 pub fn register() {
     unsafe {
         let hmod = GetModuleHandleW(None).unwrap_or_default();
-        let hinstance = HINSTANCE(hmod.0);
         let class = w!("PCOptNativeSoundWatch");
         let wc = WNDCLASSW {
             lpfnWndProc: Some(wndproc),
             lpszClassName: class,
-            hInstance: hinstance,
+            hInstance: hmod.into(),
             ..Default::default()
         };
         RegisterClassW(&wc);
@@ -70,9 +69,9 @@ pub fn register() {
             0,
             0,
             0,
-            Some(HWND_MESSAGE),
+            HWND_MESSAGE,
             None,
-            Some(hinstance),
+            hmod,
             None,
         );
     }
