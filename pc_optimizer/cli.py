@@ -141,6 +141,26 @@ def main() -> None:
     sl_parser = subparsers.add_parser("sound-log", help="Show logged Windows device/error-sound events")
     sl_parser.add_argument("--limit", type=int, default=30, help="how many recent events to show")
     subparsers.add_parser("sound-watch", help="Run the device/error-sound event logger")
+    hl_parser = subparsers.add_parser("hang-log", help="Show logged application freeze and stutter events")
+    hl_parser.add_argument("--limit", type=int, default=30, help="how many recent events to show")
+    subparsers.add_parser("hang-watch", help="Run the application freeze/stutter watcher")
+    ll_parser = subparsers.add_parser("latency-log", help="Show logged internet latency samples")
+    ll_parser.add_argument("--limit", type=int, default=30, help="how many recent samples to show")
+    subparsers.add_parser("latency-watch", help="Run the always-on internet latency monitor")
+    subparsers.add_parser("latency-now", help="Run one latency burst and print the result")
+    lc_parser = subparsers.add_parser("latency-config", help="View or adjust the latency monitor: toggle and thresholds")
+    lc_parser.add_argument("--on", action="store_true", help="enable the monitor")
+    lc_parser.add_argument("--off", action="store_true", help="disable the monitor")
+    lc_parser.add_argument("--target", help="IP to probe (e.g. 1.1.1.1)")
+    lc_parser.add_argument("--warn-ms", type=float, dest="warn_ms", help="adjustable warn threshold (ms)")
+    lc_parser.add_argument("--bad-ms", type=float, dest="bad_ms", help="adjustable bad threshold (ms)")
+    lc_parser.add_argument("--interval", type=float, dest="interval_s", help="seconds between bursts")
+    lc_parser.add_argument("--samples", type=int, help="pings per burst")
+    dt_parser = subparsers.add_parser("download-throttle", help="Throttle bulk downloads while gaming (never pauses)")
+    dt_parser.add_argument("dt_action", nargs="?", default="status",
+                           choices=["status", "on", "off", "apply", "restore", "rate"],
+                           help="show status, toggle on/off, apply immediately, restore priorities, or set KB/s rate")
+    dt_parser.add_argument("--kbps", type=int, default=None, help="positive throttle rate in KB/s (minimum 250, never pauses)")
     responsive = subparsers.add_parser("responsive-apps", help="Inspect or apply selected app responsiveness")
     responsive.add_argument("action", choices=("status", "apply"))
 
@@ -385,6 +405,64 @@ def main() -> None:
                 _time.sleep(3600)
         except KeyboardInterrupt:
             w.stop()
+    elif args.subcommand == "hang-log":
+        from . import app_hang_watch
+        print(json.dumps(app_hang_watch.recent_hangs(getattr(args, "limit", 30)), indent=2))
+    elif args.subcommand == "hang-watch":
+        import time as _time
+        from .app_hang_watch import AppHangWatch
+        w = AppHangWatch().start()
+        print(json.dumps({"app_hang_watch": "active" if w.is_alive() else "inactive"}))
+        try:
+            while w.is_alive():
+                _time.sleep(3600)
+        except KeyboardInterrupt:
+            w.stop()
+    elif args.subcommand == "latency-log":
+        from . import latency_monitor
+        print(json.dumps(latency_monitor.recent(getattr(args, "limit", 30)), indent=2))
+    elif args.subcommand == "latency-now":
+        from . import latency_monitor
+        cfg = latency_monitor.get_config()
+        print(json.dumps(latency_monitor.measure(cfg["target"], cfg["samples"], cfg["warn_ms"], cfg["bad_ms"]), indent=2))
+    elif args.subcommand == "latency-watch":
+        import time as _time
+        from .latency_monitor import LatencyMonitor
+        w = LatencyMonitor().start()
+        print(json.dumps({"latency_monitor": "active" if w.is_alive() else "inactive"}))
+        try:
+            while w.is_alive():
+                _time.sleep(3600)
+        except KeyboardInterrupt:
+            w.stop()
+    elif args.subcommand == "latency-config":
+        from . import latency_monitor
+        enabled = True if getattr(args, "on", False) else (False if getattr(args, "off", False) else None)
+        latency_monitor.set_config(
+            enabled=enabled, target=getattr(args, "target", None),
+            warn_ms=getattr(args, "warn_ms", None), bad_ms=getattr(args, "bad_ms", None),
+            interval_s=getattr(args, "interval_s", None), samples=getattr(args, "samples", None))
+        print(json.dumps(latency_monitor.get_config(), indent=2))
+    elif args.subcommand == "download-throttle":
+        from . import download_throttle as _dt
+        act = getattr(args, "dt_action", "status")
+        if act == "on":
+            _dt.set_config(enabled=True, throttle_kbps=getattr(args, "kbps", None))
+            print(json.dumps(_dt.apply_policy(), indent=2))
+        elif act == "off":
+            _dt.set_config(enabled=False)
+            print(json.dumps(_dt.apply_policy(), indent=2))
+        elif act == "rate":
+            cfg = _dt.set_config(throttle_kbps=getattr(args, "kbps", None))
+            print(json.dumps({"config": cfg, "applied": _dt.apply_policy()}, indent=2))
+        elif act == "apply":
+            if getattr(args, "kbps", None) is not None:
+                _dt.set_config(throttle_kbps=args.kbps)
+            print(json.dumps(_dt.apply_policy(), indent=2))
+        elif act == "restore":
+            print(json.dumps(_dt.restore_bulk_processes(), indent=2))
+        else:
+            print(json.dumps(_dt.status(), indent=2))
     elif args.subcommand in ("trim-all", "flush-non-game"):
         print(json.dumps(cmd_flush_non_game(), indent=2))
     elif args.subcommand == "prioritize":

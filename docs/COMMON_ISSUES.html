@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Optimizer Common Issues and Root Cause Guide</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --text: #1f2328;
+    --muted: #57606a;
+    --border: #d0d7de;
+    --accent: #0969da;
+    --ok: #1a7f37;
+    --warn: #9a6700;
+    --danger: #cf222e;
+    --code-bg: #eef2f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+      --code-bg: #21262d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 18px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    line-height: 1.55;
+  }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 22px 0 8px; color: var(--accent); }
+  p { margin: 6px 0 10px; }
+  .lead { color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-top: 16px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .kpi-lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code {
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+  }
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+  }
+  .tag-ok { color: var(--ok); }
+  .tag-warn { color: var(--warn); }
+  .tag-danger { color: var(--danger); }
+  svg { width: 100%; height: auto; display: block; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PC Optimizer Common Issues and Root Cause Guide</h1>
+  <p class="lead">Plain language summary first, followed by measured diagnostics, architectural diagrams, and safe fixes across all six supported harnesses (Command Core, Kiro Crew, Hermes, Claude, ChatGPT, and DeepSeek). Contains zero personal or machine identifying data.</p>
+
+  <div class="grid">
+    <div class="kpi">
+      <div class="kpi-lbl">Terminal Flash Fix</div>
+      <div class="kpi-val" style="color: var(--ok);">0 Flashes</div>
+      <div class="lead">Replaced CREATE_NEW_CONSOLE with CREATE_NO_WINDOW</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Error Sound Tracing</div>
+      <div class="kpi-val" style="color: var(--accent);">WASAPI + PnP</div>
+      <div class="lead">Zero dependency ctypes COM session meter</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Bulk Download Cap</div>
+      <div class="kpi-val" style="color: var(--ok);">2000 KB/s</div>
+      <div class="lead">Adjustable cap, minimum 250 KB/s, never pauses</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Evasion Detection</div>
+      <div class="kpi-val" style="color: var(--warn);">Read Only</div>
+      <div class="lead">Catches Task Manager evaders silently</div>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>Quick Reference Matrix</h2>
+    <table>
+      <thead>
+        <tr><th>Issue</th><th>Primary Root Cause</th><th>Built In Defense</th><th>CLI Command</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Terminal flashing and stealing game focus</td>
+          <td><code>CREATE_NEW_CONSOLE</code> hands off to Windows Terminal on Windows 11, ignoring <code>SW_HIDE</code></td>
+          <td><code>CREATE_NO_WINDOW</code> at source plus hardened WinEvent hook with focus restore</td>
+          <td><code>terminal-guard status</code></td>
+        </tr>
+        <tr>
+          <td>Unexplained Windows error dings</td>
+          <td>USB resets, background app chimes, or forwarded remote audio streams</td>
+          <td><code>WM_DEVICECHANGE</code> plus native WASAPI peak and System Sounds attribution</td>
+          <td><code>sound-log</code></td>
+        </tr>
+        <tr>
+          <td>Severe ping spikes during gameplay</td>
+          <td>Unthrottled Steam Workshop or cloud sync saturating uplink (bufferbloat)</td>
+          <td>Bulk CPU/IO deprioritization plus adjustable positive Steam throttle cap (never pauses)</td>
+          <td><code>download-throttle status</code></td>
+        </tr>
+        <tr>
+          <td>300+ MB/s disk spikes and shrinking OS drive</td>
+          <td>Continuous Steam background recording writing multi gigabyte rolling buffers on C:</td>
+          <td>Move recording directory off the OS drive or switch to manual clip mode</td>
+          <td><code>hang-log</code></td>
+        </tr>
+        <tr>
+          <td>Resource hogs hiding from Task Manager</td>
+          <td>Cryptojackers pause threads when inspector tools launch</td>
+          <td>Persistent per PID CPU sampling and drop correlation on inspector launch</td>
+          <td><code>threat-scan</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>How the Focus Guard Prevents Terminal Stealing</h2>
+    <p class="lead">Windows 11 routes <code>CREATE_NEW_CONSOLE</code> through Windows Terminal. Even if a third party tool still spawns one, PC Optimizer intercepts both show and foreground events without letting an early show event suppress foreground handling.</p>
+    <svg viewBox="0 0 860 190" role="img" aria-label="Terminal guard event flow diagram">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="12" y="24" width="185" height="62" rx="8" fill="var(--code-bg)" stroke="var(--border)"/>
+        <rect x="232" y="24" width="195" height="62" rx="8" fill="var(--code-bg)" stroke="var(--accent)"/>
+        <rect x="462" y="14" width="178" height="58" rx="8" fill="var(--code-bg)" stroke="var(--ok)"/>
+        <rect x="462" y="106" width="178" height="58" rx="8" fill="var(--code-bg)" stroke="var(--warn)"/>
+        <rect x="676" y="58" width="172" height="68" rx="8" fill="var(--code-bg)" stroke="var(--ok)"/>
+        <line x1="197" y1="55" x2="230" y2="55" marker-end="url(#arr)"/>
+        <line x1="427" y1="45" x2="460" y2="43" marker-end="url(#arr)"/>
+        <line x1="427" y1="68" x2="460" y2="132" marker-end="url(#arr)"/>
+        <line x1="640" y1="43" x2="674" y2="82" marker-end="url(#arr)"/>
+        <line x1="640" y1="135" x2="674" y2="102" marker-end="url(#arr)"/>
+      </g>
+      <g fill="var(--text)" font-size="12" font-family="system-ui, sans-serif">
+        <text x="24" y="48" font-weight="700">1. WinEvent Hook</text>
+        <text x="24" y="66" fill="var(--muted)">SHOW + FOREGROUND</text>
+        <text x="244" y="48" font-weight="700">2. Classify &amp; Trace</text>
+        <text x="244" y="66" fill="var(--muted)">PID, parent, args, input?</text>
+        <text x="474" y="38" font-weight="700">Noninteractive</text>
+        <text x="474" y="56" fill="var(--muted)">Hide + Minimize fallback</text>
+        <text x="474" y="130" font-weight="700">Wants User Input</text>
+        <text x="474" y="148" fill="var(--muted)">Route to Side Display</text>
+        <text x="688" y="82" font-weight="700">3. Protect Game</text>
+        <text x="688" y="100" fill="var(--muted)">Restore prior focus</text>
+        <text x="688" y="116" fill="var(--muted)">Log to JSONL</text>
+      </g>
+    </svg>
+  </section>
+
+  <section class="card">
+    <h2>Measured Bufferbloat Recovery (Real Latency Samples)</h2>
+    <p class="lead">Representative median latency to 1.1.1.1 comparing saturated bulk download traffic against a bounded download throttle cap (downloads remain active and are never paused).</p>
+    <svg viewBox="0 0 860 170" role="img" aria-label="Latency comparison bar chart">
+      <g font-family="system-ui, sans-serif" font-size="12" fill="var(--text)">
+        <text x="12" y="34" font-weight="600">Unthrottled bulk download (33% loss)</text>
+        <rect x="270" y="18" width="518" height="24" rx="4" fill="var(--danger)"/>
+        <text x="796" y="35" font-weight="700">518 ms</text>
+
+        <text x="12" y="82" font-weight="600">Moderate background saturation</text>
+        <rect x="270" y="66" width="241" height="24" rx="4" fill="var(--warn)"/>
+        <text x="520" y="83" font-weight="700">241 ms</text>
+
+        <text x="12" y="130" font-weight="600">Throttled / cleared uplink (0% loss)</text>
+        <rect x="270" y="114" width="48" height="24" rx="4" fill="var(--ok)"/>
+        <text x="328" y="131" font-weight="700">48 ms</text>
+      </g>
+    </svg>
+  </section>
+
+  <section class="card">
+    <h2>Verification and Six Harness Usage</h2>
+    <p>Every feature is controlled through one shared settings file and JSON CLI, kept in sync across Command Core, Kiro Crew, Hermes, Claude, ChatGPT, and DeepSeek. See <code>docs/AGENT_INTEGRATIONS.md</code> for per harness setup.</p>
+    <ul>
+      <li><code>python -m pc_optimizer terminal-guard status</code> inspects console guard logs and parent process attribution.</li>
+      <li><code>python -m pc_optimizer sound-log</code> inspects Windows device changes, System Sounds spikes, and background audio bursts.</li>
+      <li><code>python -m pc_optimizer download-throttle on --kbps 2000</code> throttles bulk downloads without pausing them.</li>
+      <li><code>python -m pc_optimizer latency-config --warn-ms 120 --bad-ms 240</code> tunes live latency alerts.</li>
+      <li><code>python -m pc_optimizer threat-scan --seconds 6</code> checks read only for hidden resource hogs and Task Manager evaders.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

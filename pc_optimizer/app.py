@@ -266,6 +266,10 @@ class PCOptimizerApp(_AppRoot):
         self.capture_status = tk.StringVar(value="Ready. Scene notes are optional for diagnostic recording.")
         self.side_routing_var = tk.BooleanVar(value=self.settings.get("side_display_routing", True))
         self.terminal_guard_var = tk.BooleanVar(value=self.settings.get("terminal_guard_enabled", True))
+        self.download_throttle_var = tk.BooleanVar(value=self.settings.get("download_throttle_enabled", True))
+        self.download_throttle_kbps_var = tk.StringVar(value=str(int(self.settings.get("download_throttle_kbps", 2000))))
+        self.latency_monitor_var = tk.BooleanVar(value=self.settings.get("latency_monitor_enabled", True))
+        self.latency_warn_ms_var = tk.StringVar(value=str(int(self.settings.get("latency_warn_ms", 120))))
         self.auto_orientation_var = tk.BooleanVar(value=self.settings.get("auto_adapt_game_resolution", True))
         self.native_launch_var = tk.BooleanVar(value=self.settings.get("native_launch_resolution", False))
 
@@ -573,6 +577,26 @@ class PCOptimizerApp(_AppRoot):
                         command=self._on_toggle_native_launch).pack(side="left")
         ttk.Label(native_row, text="CS2 and GMod. Changes wait until the game closes.",
                   style="Card.TLabel").pack(side="left", padx=10)
+
+        net_row = ttk.Frame(toggles_bar, style="Card.TFrame")
+        net_row.pack(fill="x", pady=(6, 0))
+        ttk.Checkbutton(
+            net_row,
+            text="Throttle Bulk Downloads While Gaming (Never Pause)",
+            variable=self.download_throttle_var,
+            command=self._on_apply_network_controls,
+        ).pack(side="left", padx=(0, 8))
+        ttk.Label(net_row, text="Cap KB/s:", style="Card.TLabel").pack(side="left")
+        ttk.Entry(net_row, textvariable=self.download_throttle_kbps_var, width=7).pack(side="left", padx=(4, 12))
+        ttk.Checkbutton(
+            net_row,
+            text="Latency Monitor",
+            variable=self.latency_monitor_var,
+            command=self._on_apply_network_controls,
+        ).pack(side="left", padx=(0, 8))
+        ttk.Label(net_row, text="Warn ms:", style="Card.TLabel").pack(side="left")
+        ttk.Entry(net_row, textvariable=self.latency_warn_ms_var, width=6).pack(side="left", padx=(4, 8))
+        ttk.Button(net_row, text="Apply", command=self._on_apply_network_controls).pack(side="left")
 
         tog_row3 = ttk.Frame(toggles_bar, style="Card.TFrame")
         tog_row3.pack(fill="x", pady=(4, 0))
@@ -3318,10 +3342,33 @@ class PCOptimizerApp(_AppRoot):
         self.settings["terminal_guard_enabled"] = val
         store.save_settings(self.settings)
         # The running guard applies the change live through its settings refresh.
-        status_txt = "ENABLED (stray consoles hidden/side-routed)" if val else "DISABLED"
+        status_txt = "ENABLED (stray consoles hidden or routed to side display)" if val else "DISABLED"
         self.flush_feedback_lbl.config(
             text=f"🪟 Terminal Guard {status_txt}",
             foreground="#2ea043" if val else "#8b949e",
+        )
+
+    def _on_apply_network_controls(self) -> None:
+        from . import download_throttle as _dt, latency_monitor as _lm
+        thr_on = bool(self.download_throttle_var.get())
+        kbps = _dt.clamp_kbps(self.download_throttle_kbps_var.get())
+        self.download_throttle_kbps_var.set(str(kbps))
+        lat_on = bool(self.latency_monitor_var.get())
+        try:
+            warn_ms = max(20.0, min(5000.0, float(self.latency_warn_ms_var.get())))
+        except (TypeError, ValueError):
+            warn_ms = _lm.DEFAULT_WARN_MS
+        self.latency_warn_ms_var.set(str(int(warn_ms)))
+        self.settings["download_throttle_enabled"] = thr_on
+        self.settings["download_throttle_kbps"] = kbps
+        self.settings["latency_monitor_enabled"] = lat_on
+        self.settings["latency_warn_ms"] = warn_ms
+        self.settings["latency_bad_ms"] = warn_ms * 2.0
+        store.save_settings(self.settings)
+        _dt.apply_policy(self.settings)
+        self.flush_feedback_lbl.config(
+            text=f"🌐 Network controls saved: Throttle {'ON' if thr_on else 'OFF'} ({kbps} KB/s, never pauses), Latency Monitor {'ON' if lat_on else 'OFF'} (warn {int(warn_ms)} ms)",
+            foreground="#2ea043" if (thr_on or lat_on) else "#8b949e",
         )
 
     def _toggle_main_window_screen(self) -> None:

@@ -58,6 +58,7 @@ WINEVENT_OUTOFCONTEXT = 0x0000
 WINEVENT_SKIPOWNPROCESS = 0x0002
 OBJID_WINDOW = 0
 SW_HIDE = 0
+SW_MINIMIZE = 6
 SW_SHOWNA = 8          # show without activating (never steal focus on restore)
 WM_QUIT = 0x0012
 SWP_NOACTIVATE = 0x0010
@@ -129,6 +130,8 @@ def _user32():
     u.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
     u.GetForegroundWindow.restype = wt.HWND
     u.GetForegroundWindow.argtypes = []
+    u.SetForegroundWindow.argtypes = [wt.HWND]
+    u.SetForegroundWindow.restype = wt.BOOL
     u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
     u.GetWindowThreadProcessId.restype = wt.DWORD
     u.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
@@ -226,7 +229,9 @@ class TerminalGuardWatch:
         self._own_pid = os.getpid()
         self._mutex = None
         self._status = None
-        self._seen = {}
+        self._seen_observed = {}
+        self._seen_acted = {}
+        self._last_non_terminal_hwnd = 0
         self._hidden = {}  # hwnd -> {epoch, pid, process, title}
         self._lock = threading.Lock()
         self._log_lock = threading.Lock()
@@ -375,7 +380,7 @@ class TerminalGuardWatch:
         if not self.enabled or not hwnd or id_object != OBJID_WINDOW or id_child != 0:
             return
         try:
-            self._handle_window(int(hwnd))
+            self._handle_window(int(hwnd), int(event))
         except Exception:
             pass
 
@@ -385,36 +390,70 @@ class TerminalGuardWatch:
         except Exception:
             return False
 
-    def _handle_window(self, hwnd):
+    def _restore_previous_focus(self, exclude_hwnd):
+        prev = self._last_non_terminal_hwnd
+        if not prev or prev == exclude_hwnd:
+            return
+        try:
+            if self._u.IsWindow(prev) and self._u.IsWindowVisible(prev):
+                self._u.SetForegroundWindow(prev)
+        except Exception:
+            pass
+
+    def _handle_window(self, hwnd, event=EVENT_OBJECT_SHOW):
         class_name = self._class_name(hwnd)
         pid = self._pid(hwnd)
         if pid == self._own_pid:
             return
-        proc_name, args = self._process(pid)
+        proc_name, args, parent_pid, parent_name = self._process(pid)
         if not is_console_window(class_name, proc_name):
+            if event == EVENT_SYSTEM_FOREGROUND and self._u.IsWindowVisible(hwnd):
+                self._last_non_terminal_hwnd = hwnd
             return
         now = time.time()
-        if now - self._seen.get(hwnd, 0) < 1.0:
+        is_fg = (event == EVENT_SYSTEM_FOREGROUND) or self._is_foreground(hwnd)
+        # Never let an earlier EVENT_OBJECT_SHOW (fg=False) silence a subsequent
+        # EVENT_SYSTEM_FOREGROUND (fg=True) milliseconds later when a terminal
+        # actually steals focus.
+        cache = self._seen_acted if is_fg else self._seen_observed
+        if now - cache.get(hwnd, 0) < 1.0:
             return
-        self._seen[hwnd] = now
-        if len(self._seen) > 256:
-            self._seen = {h: t for h, t in self._seen.items() if now - t < 10}
+        cache[hwnd] = now
+        if len(cache) > 256:
+            trimmed = {h: t for h, t in cache.items() if now - t < 10}
+            if is_fg:
+                self._seen_acted = trimmed
+            else:
+                self._seen_observed = trimmed
 
         input_wanted = wants_user_input(proc_name, args)
-        record = {"epoch": now, "pid": pid, "process": proc_name,
-                  "class": class_name, "title": self._title(hwnd)}
+        cmdline_preview = " ".join(str(a) for a in args)[:200] if args else ""
+        record = {
+            "epoch": now,
+            "pid": pid,
+            "process": proc_name,
+            "parent_pid": parent_pid,
+            "parent_process": parent_name,
+            "cmdline": cmdline_preview,
+            "class": class_name,
+            "title": self._title(hwnd),
+        }
         self.stats["observed"] += 1
         # Every console launch is logged so the user can review all flashes, even
-        # ones the guard does not act on. Only a console actually stealing focus
-        # is hidden/routed; a background daemon console is logged and left alone.
-        if not self._is_foreground(hwnd):
+        # ones the guard does not act on. Only a visible console stealing focus
+        # (or a visible Windows Terminal window popping onto the primary display)
+        # is hidden/routed; hidden background daemon consoles are never touched.
+        cls_low = (class_name or "").strip().lower()
+        is_wt_top = cls_low == "cascadia_hosting_window_class" and bool(self._u.IsWindowVisible(hwnd))
+        if not is_fg and not is_wt_top:
             self._log({**record, "wants_input": input_wanted, "action": "observed",
                        "foreground": False, "hwnd": int(hwnd)})
             return
         side = _side_display(self.preference)
         action = decide_action(True, input_wanted, side is not None)
-        result = self._apply(hwnd, action, side)
+        result = self._apply(hwnd, action, side, cls_low)
         if result == "hide":
+            self._restore_previous_focus(hwnd)
             with self._lock:
                 self._hidden[hwnd] = record
             self._persist_hidden()
@@ -424,11 +463,17 @@ class TerminalGuardWatch:
         else:
             self.stats["left_visible"] += 1
         self._log({**record, "wants_input": input_wanted, "action": result,
-                   "foreground": True, "hwnd": int(hwnd)})
+                   "foreground": bool(is_fg), "hwnd": int(hwnd)})
 
-    def _apply(self, hwnd, action, side):
+    def _apply(self, hwnd, action, side, class_low=""):
         if action == "hide":
+            # Move Windows Terminal off the primary display first and fall back
+            # to SW_MINIMIZE if Cascadia resists SW_HIDE.
+            if class_low == "cascadia_hosting_window_class" and side is not None:
+                _route_to_side(self._u, hwnd, side)
             self._u.ShowWindow(hwnd, SW_HIDE)
+            if class_low == "cascadia_hosting_window_class" and self._u.IsWindowVisible(hwnd):
+                self._u.ShowWindow(hwnd, SW_MINIMIZE)
             return "hide"
         if action == "side_display" and side is not None:
             _route_to_side(self._u, hwnd, side)
@@ -451,21 +496,34 @@ class TerminalGuardWatch:
 
     def _process(self, pid):
         if psutil is None or not pid:
-            return "", []
+            return "", [], 0, ""
         try:
             p = psutil.Process(pid)
             name = p.name()
+            parent_pid = 0
+            parent_name = ""
+            try:
+                par = p.parent()
+                if par is not None:
+                    parent_pid = par.pid
+                    parent_name = par.name()
+            except psutil.Error:
+                pass
             if name.lower() == "conhost.exe":
                 try:
                     kids = p.children()
                     if kids:
                         p = kids[0]
                         name = p.name()
+                        par2 = p.parent()
+                        if par2 is not None:
+                            parent_pid = par2.pid
+                            parent_name = par2.name()
                 except psutil.Error:
                     pass
-            return name, (p.cmdline()[1:] if p.cmdline() else [])
+            return name, (p.cmdline()[1:] if p.cmdline() else []), parent_pid, parent_name
         except psutil.Error:
-            return "", []
+            return "", [], 0, ""
 
     def _log(self, record):
         with self._log_lock:

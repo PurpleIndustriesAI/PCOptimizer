@@ -61,6 +61,10 @@ def main() -> int:
     ).start()
     from .sound_events import SoundEventWatch
     sound_events = SoundEventWatch().start()
+    from .app_hang_watch import AppHangWatch
+    app_hang = AppHangWatch().start()
+    from .latency_monitor import LatencyMonitor
+    latency_mon = LatencyMonitor().start()
     orientation = game_orientation.AutoOrientationSentinel()
     if orientation.enabled:
         orientation.start()
@@ -102,6 +106,8 @@ def main() -> int:
         if incident_host.lite_monitor:
             incident_host.lite_monitor.stop()
         health.stop()
+        app_hang.stop()
+        latency_mon.stop()
         side_router.stop()
         if journal_stop:
             journal_stop.set()
