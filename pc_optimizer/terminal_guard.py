@@ -1,17 +1,18 @@
 """Terminal and console window guard.
 
-Catches console windows (classic console, Windows Terminal, cmd, PowerShell,
-pwsh, Python consoles) the instant they are shown, logs every one, decides
-whether it is likely waiting for user input, and then either hides it or routes
-it to a side display, so a flashing terminal never steals focus from the main
-(gaming) display.
+A console window that steals focus from the main (gaming) display is hidden or
+routed to a side display the instant it takes the foreground, logged, and
+remembered so it can be reopened on demand. Background daemon consoles that
+never take the foreground are left completely alone.
 
 Detection is event driven through a Win32 WinEvent hook (EVENT_OBJECT_SHOW and
-EVENT_SYSTEM_FOREGROUND) rather than polling, so a window is acted on as it
-appears instead of up to a poll interval later. The guard can be toggled live
-through the ``terminal_guard_enabled`` setting, every hidden window is tracked
-so it can be reopened on demand, and a terminal that survives longer than a
-brief flash is reopened automatically on the assumption it wants input.
+EVENT_SYSTEM_FOREGROUND) rather than polling. The guard only acts on a console
+that is the foreground window at the moment of the event, so it targets exactly
+the flashers that disrupt the user and never touches hidden background services.
+
+The guard can be toggled live through the ``terminal_guard_enabled`` setting.
+Every console it hides is persisted so ``restore`` reopens only what the guard
+hid, never other applications' intentionally hidden consoles.
 
 The pure decision logic (``is_console_window``, ``wants_user_input``,
 ``decide_action``) is importable and testable on any platform; the Win32
@@ -64,15 +65,16 @@ SWP_NOZORDER = 0x0004
 SWP_NOOWNERZORDER = 0x0200
 SWP_ASYNCWINDOWPOS = 0x4000
 
-# Settings keys (shared with the side display router's preference).
+# Settings keys (the preference is shared with the side display router).
 SETTING_ENABLED = "terminal_guard_enabled"
 SETTING_PREFERENCE = "side_display_preference"
-# A real flash exits well under this; a survivor is assumed to want input.
-GRACE_SECONDS = 4.0
 REFRESH_SECONDS = 2.0
 
 LOG_PATH = store.DATA_DIR / "terminal-guard.jsonl"
 LOG_MAX_BYTES = 512 * 1024
+# Windows the guard hid, persisted so the CLI (a separate process) can reopen
+# only these, never other applications' intentionally hidden consoles.
+HIDDEN_PATH = store.DATA_DIR / "terminal-guard-hidden.json"
 
 
 # --------------------------------------------------------------------------- #
@@ -88,12 +90,9 @@ def is_console_window(class_name: str, process_name: str) -> bool:
 def wants_user_input(process_name: str, args) -> bool:
     """Heuristic: does this terminal look like it is waiting for the user?
 
-    A terminal launched to run a command or a script (``-Command``, ``/c``, a
-    ``.ps1``/``.py`` argument) runs and exits, so it is safe to hide. A bare
-    shell, or ``cmd /k``, stays open for interaction, so it should be routed to
-    a side display rather than hidden, to avoid swallowing input. Unknown
-    console flashers default to non interactive (hide), which is the user's
-    primary complaint.
+    A terminal launched to run a command or a script runs and exits, so it is
+    safe to hide. A bare shell, or ``cmd /k``, stays open for interaction, so it
+    is routed to a side display rather than hidden, to avoid swallowing input.
     """
     low = [str(a).lower() for a in (args or [])]
     if any(flag in low for flag in NONINTERACTIVE_FLAGS):
@@ -120,7 +119,7 @@ def decide_action(is_terminal: bool, input_wanted: bool, has_side_display: bool)
 
 
 # --------------------------------------------------------------------------- #
-# Win32 primitives shared by the guard and the stateless restore helper.
+# Win32 primitives shared by the guard and the restore helper.
 # --------------------------------------------------------------------------- #
 def _user32():
     u = ctypes.WinDLL("user32", use_last_error=True)
@@ -128,7 +127,8 @@ def _user32():
     u.IsWindow.argtypes = [wt.HWND]
     u.IsWindowVisible.argtypes = [wt.HWND]
     u.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
-    u.EnumWindows.argtypes = [ctypes.c_void_p, wt.LPARAM]
+    u.GetForegroundWindow.restype = wt.HWND
+    u.GetForegroundWindow.argtypes = []
     u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
     u.GetWindowThreadProcessId.restype = wt.DWORD
     u.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
@@ -163,35 +163,41 @@ def _side_display(preference="auto"):
         return None
 
 
+def _read_hidden():
+    try:
+        return json.loads(HIDDEN_PATH.read_text(encoding="utf-8")) if HIDDEN_PATH.exists() else []
+    except (OSError, ValueError):
+        return []
+
+
 def restore_hidden_consoles(preference="auto") -> int:
-    """Reopen every currently hidden console window (stateless, callable from
-    any process, e.g. the CLI). Shown without activation; routed to a side
-    display when one is available. Returns the number reopened."""
+    """Reopen only the consoles the guard hid (from the persisted list), shown
+    without activation and routed to a side display. Callable from any process.
+    Returns the number reopened and clears the persisted list."""
     if os.name != "nt":
+        return 0
+    records = _read_hidden()
+    if not records:
         return 0
     u = _user32()
     side = _side_display(preference)
-    restored = []
-
-    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
-    def visit(hwnd, _):
+    reopened = 0
+    for rec in records:
+        hwnd = rec.get("hwnd")
         try:
-            if not u.IsWindowVisible(hwnd):
-                cls = _class_name(u, hwnd).strip().lower()
-                if cls in CONSOLE_CLASSES:
+            if hwnd and u.IsWindow(hwnd) and not u.IsWindowVisible(hwnd):
+                if _class_name(u, hwnd).strip().lower() in CONSOLE_CLASSES:
                     u.ShowWindow(hwnd, SW_SHOWNA)
                     if side is not None:
                         _route_to_side(u, hwnd, side)
-                    restored.append(int(hwnd))
+                    reopened += 1
         except Exception:
             pass
-        return True
-
     try:
-        u.EnumWindows(visit, 0)
-    except Exception:
+        HIDDEN_PATH.write_text("[]", encoding="utf-8")
+    except OSError:
         pass
-    return len(restored)
+    return reopened
 
 
 # --------------------------------------------------------------------------- #
@@ -287,41 +293,27 @@ class TerminalGuardWatch:
             if not self._running:
                 break
             self._load_settings()
-            try:
-                self._auto_restore_survivors()
-            except Exception:
-                pass
+            self._prune_hidden()
 
-    def _auto_restore_survivors(self):
-        """A terminal we hid that is still alive after the grace window probably
-        wanted input: reopen it on a side display and record it."""
-        now = time.time()
+    def _prune_hidden(self):
+        """Drop only windows that have closed, keeping the restore list accurate
+        for windows still hidden. A window shown again is left in the list and
+        simply skipped by restore (it checks visibility), which avoids dropping a
+        window during a transient re-show. Never reopens anything on its own."""
+        if not self._u:
+            return
+        changed = False
         with self._lock:
-            items = list(self._hidden.items())
-        for hwnd, rec in items:
-            try:
-                if not self._u or not self._u.IsWindow(hwnd):
-                    with self._lock:
+            for hwnd in list(self._hidden):
+                try:
+                    if not self._u.IsWindow(hwnd):
                         self._hidden.pop(hwnd, None)
-                    continue
-                if now - rec["epoch"] < GRACE_SECONDS:
-                    continue
-                if self._u.IsWindowVisible(hwnd):
-                    with self._lock:
-                        self._hidden.pop(hwnd, None)
-                    continue
-                self._u.ShowWindow(hwnd, SW_SHOWNA)
-                side = _side_display(self.preference)
-                if side is not None:
-                    _route_to_side(self._u, hwnd, side)
-                with self._lock:
+                        changed = True
+                except Exception:
                     self._hidden.pop(hwnd, None)
-                self.stats["restored"] += 1
-                self._log({**rec, "epoch": now, "wants_input": True,
-                           "action": "restored_survivor", "hwnd": int(hwnd)})
-            except Exception:
-                with self._lock:
-                    self._hidden.pop(hwnd, None)
+                    changed = True
+        if changed:
+            self._persist_hidden()
 
     def restore_all(self) -> int:
         """Reopen every window this guard hid that is still alive."""
@@ -330,6 +322,16 @@ class TerminalGuardWatch:
             self._hidden.clear()
         self.stats["restored"] += count
         return count
+
+    def _persist_hidden(self):
+        try:
+            with self._lock:
+                data = [{"hwnd": h, "pid": r.get("pid"), "title": r.get("title"),
+                         "epoch": r.get("epoch")} for h, r in self._hidden.items()]
+            store.DATA_DIR.mkdir(parents=True, exist_ok=True)
+            HIDDEN_PATH.write_text(json.dumps(data), encoding="utf-8")
+        except OSError:
+            pass
 
     # -- message loop ----------------------------------------------------- #
     def _run(self):
@@ -377,6 +379,12 @@ class TerminalGuardWatch:
         except Exception:
             pass
 
+    def _is_foreground(self, hwnd):
+        try:
+            return int(self._u.GetForegroundWindow() or 0) == hwnd
+        except Exception:
+            return False
+
     def _handle_window(self, hwnd):
         class_name = self._class_name(hwnd)
         pid = self._pid(hwnd)
@@ -384,6 +392,11 @@ class TerminalGuardWatch:
             return
         proc_name, args = self._process(pid)
         if not is_console_window(class_name, proc_name):
+            return
+        # Only act on a console that is actually stealing focus right now. A
+        # background daemon console that never takes the foreground is left
+        # alone, which prevents hiding/thrashing hidden background services.
+        if not self._is_foreground(hwnd):
             return
         now = time.time()
         if now - self._seen.get(hwnd, 0) < 1.0:
@@ -401,6 +414,7 @@ class TerminalGuardWatch:
         if result == "hide":
             with self._lock:
                 self._hidden[hwnd] = record
+            self._persist_hidden()
             self.stats["hidden"] += 1
         elif result == "side_display":
             self.stats["routed"] += 1

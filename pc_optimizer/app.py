@@ -265,6 +265,7 @@ class PCOptimizerApp(_AppRoot):
         self.bench_var = tk.BooleanVar(value=False)
         self.capture_status = tk.StringVar(value="Ready. Scene notes are optional for diagnostic recording.")
         self.side_routing_var = tk.BooleanVar(value=self.settings.get("side_display_routing", True))
+        self.terminal_guard_var = tk.BooleanVar(value=self.settings.get("terminal_guard_enabled", True))
         self.auto_orientation_var = tk.BooleanVar(value=self.settings.get("auto_adapt_game_resolution", True))
         self.native_launch_var = tk.BooleanVar(value=self.settings.get("native_launch_resolution", False))
 
@@ -538,6 +539,14 @@ class PCOptimizerApp(_AppRoot):
             command=self._on_toggle_side_routing,
         )
         side_chk.pack(side="left", padx=(0, 14))
+
+        guard_chk = ttk.Checkbutton(
+            tog_row2,
+            text="🪟 Terminal Guard (hide/side-route stray consoles)",
+            variable=self.terminal_guard_var,
+            command=self._on_toggle_terminal_guard,
+        )
+        guard_chk.pack(side="left", padx=(0, 14))
 
         auto_res_chk = ttk.Checkbutton(
             tog_row2,
@@ -3301,6 +3310,17 @@ class PCOptimizerApp(_AppRoot):
         status_txt = "ENABLED (New apps route to side screen)" if val else "DISABLED"
         self.flush_feedback_lbl.config(
             text=f"🖥️ Side Display Protection {status_txt}",
+            foreground="#2ea043" if val else "#8b949e",
+        )
+
+    def _on_toggle_terminal_guard(self) -> None:
+        val = self.terminal_guard_var.get()
+        self.settings["terminal_guard_enabled"] = val
+        store.save_settings(self.settings)
+        # The running guard applies the change live through its settings refresh.
+        status_txt = "ENABLED (stray consoles hidden/side-routed)" if val else "DISABLED"
+        self.flush_feedback_lbl.config(
+            text=f"🪟 Terminal Guard {status_txt}",
             foreground="#2ea043" if val else "#8b949e",
         )
 
