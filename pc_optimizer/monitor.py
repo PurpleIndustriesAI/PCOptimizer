@@ -55,6 +55,10 @@ def main() -> int:
         only_when_gaming=settings.get("side_display_only_when_gaming", True),
     )
     side_router.start()
+    from .terminal_guard import TerminalGuardWatch
+    terminal_guard = TerminalGuardWatch(
+        preference=settings.get("side_display_preference", "auto"),
+    ).start()
     orientation = game_orientation.AutoOrientationSentinel()
     if orientation.enabled:
         orientation.start()

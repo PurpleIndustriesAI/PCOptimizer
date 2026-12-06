@@ -23,6 +23,8 @@ else:
     _gmod_watch = GmodWatch().start()
     from .gmod_cpu import GmodCpuWatch
     _gmod_cpu = GmodCpuWatch().start()
+    from .terminal_guard import TerminalGuardWatch
+    _terminal_guard = TerminalGuardWatch().start()
     from .app import main
     try:
         main()
@@ -30,3 +32,4 @@ else:
         _electron_affinity.stop()
         _launch_resolution.stop()
         _gmod_cpu.stop()
+        _terminal_guard.stop()

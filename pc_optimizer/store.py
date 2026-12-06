@@ -16,7 +16,8 @@ DATA_DIR = Path(os.environ.get('LOCALAPPDATA', str(Path.home()/'.local/share')))
 SETTINGS_FILE = DATA_DIR / "settings.json"
 BENCHMARKS_FILE = DATA_DIR / "benchmarks.json"
 ARCHIVE_DIR = DATA_DIR / "archive"
-OFFLOAD_ARCHIVE_ROOT = Path(r"D:\Projects\pc-optimizer\archive\appdata_offload")
+OFFLOAD_ARCHIVE_ROOT = Path(os.environ.get('PCOPTIMIZER_OFFLOAD_ROOT',
+                                           str(ARCHIVE_DIR / 'appdata_offload')))
 GAME_STATE_FILE = DATA_DIR / "game-state.json"
 MAX_ACTIVE_BENCHMARKS = 80
 _BENCHMARK_LOCK = threading.RLock()
@@ -62,9 +63,9 @@ def _archive_excess_benchmarks(sessions: list) -> list:
 
 
 def _offload_dest_root() -> Path:
-    if Path("D:\\").exists():
-        return OFFLOAD_ARCHIVE_ROOT
-    return ARCHIVE_DIR
+    # Offload target is configurable via PCOPTIMIZER_OFFLOAD_ROOT; defaults to a
+    # local archive dir so the behavior is portable and carries no machine path.
+    return OFFLOAD_ARCHIVE_ROOT
 
 
 def _move_file_safely(src: Path, dest_dir: Path) -> int:

@@ -132,6 +132,7 @@ def main() -> None:
     # status and persistent game-priority controller
     subparsers.add_parser("status", help="Get JSON system telemetry and gaming status")
     subparsers.add_parser("monitor", help="Run the persistent game-priority controller")
+    subparsers.add_parser("terminal-guard", help="Run only the console/terminal window guard (hide, log, side-route)")
     responsive = subparsers.add_parser("responsive-apps", help="Inspect or apply selected app responsiveness")
     responsive.add_argument("action", choices=("status", "apply"))
 
@@ -340,6 +341,16 @@ def main() -> None:
     elif args.subcommand == "monitor":
         from . import monitor
         raise SystemExit(monitor.main())
+    elif args.subcommand == "terminal-guard":
+        import time as _time
+        from .terminal_guard import TerminalGuardWatch
+        guard = TerminalGuardWatch().start()
+        print(json.dumps({"terminal_guard": "active" if guard.is_alive() else (guard._status or "inactive")}))
+        try:
+            while guard.is_alive():  # exits immediately if another guard already owns the hook
+                _time.sleep(3600)
+        except KeyboardInterrupt:
+            guard.stop()
     elif args.subcommand in ("trim-all", "flush-non-game"):
         print(json.dumps(cmd_flush_non_game(), indent=2))
     elif args.subcommand == "prioritize":
