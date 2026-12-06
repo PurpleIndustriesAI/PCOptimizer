@@ -55,12 +55,19 @@ def main() -> int:
         only_when_gaming=settings.get("side_display_only_when_gaming", True),
     )
     side_router.start()
-    from .terminal_guard import TerminalGuardWatch
-    terminal_guard = TerminalGuardWatch(
-        preference=settings.get("side_display_preference", "auto"),
-    ).start()
-    from .sound_events import SoundEventWatch
-    sound_events = SoundEventWatch().start()
+    # Prefer the native pcopt-watch sidecar for the terminal guard and sound
+    # logging; only fall back to the Python watcher threads when it is absent.
+    from .native_watch import start_native_watch
+    if start_native_watch():
+        terminal_guard = None
+        sound_events = None
+    else:
+        from .terminal_guard import TerminalGuardWatch
+        terminal_guard = TerminalGuardWatch(
+            preference=settings.get("side_display_preference", "auto"),
+        ).start()
+        from .sound_events import SoundEventWatch
+        sound_events = SoundEventWatch().start()
     from .app_hang_watch import AppHangWatch
     app_hang = AppHangWatch().start()
     from .latency_monitor import LatencyMonitor

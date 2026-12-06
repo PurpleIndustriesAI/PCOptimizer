@@ -23,10 +23,16 @@ else:
     _gmod_watch = GmodWatch().start()
     from .gmod_cpu import GmodCpuWatch
     _gmod_cpu = GmodCpuWatch().start()
-    from .terminal_guard import TerminalGuardWatch
-    _terminal_guard = TerminalGuardWatch().start()
-    from .sound_events import SoundEventWatch
-    _sound_events = SoundEventWatch().start()
+    # Prefer the native pcopt-watch sidecar; fall back to Python watchers.
+    from .native_watch import start_native_watch
+    if start_native_watch():
+        _terminal_guard = None
+        _sound_events = None
+    else:
+        from .terminal_guard import TerminalGuardWatch
+        _terminal_guard = TerminalGuardWatch().start()
+        from .sound_events import SoundEventWatch
+        _sound_events = SoundEventWatch().start()
     from .app_hang_watch import AppHangWatch
     _app_hang = AppHangWatch().start()
     from .latency_monitor import LatencyMonitor
@@ -38,7 +44,9 @@ else:
         _electron_affinity.stop()
         _launch_resolution.stop()
         _gmod_cpu.stop()
-        _terminal_guard.stop()
-        _sound_events.stop()
+        if _terminal_guard is not None:
+            _terminal_guard.stop()
+        if _sound_events is not None:
+            _sound_events.stop()
         _app_hang.stop()
         _latency.stop()
