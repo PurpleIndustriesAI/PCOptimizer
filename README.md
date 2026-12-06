@@ -42,6 +42,8 @@ PC Optimizer exposes three stable surfaces that any assistant or editor can driv
 | Assistant / editor | How to integrate |
 |---|---|
 | **Command Core** | `codexcrew app install` this repo (above). The skill and `crew` interface register automatically; agents call them with no extra setup. |
+| **Hermes** | Copy `skills/pc-optimizer/` into `~/.hermes/skills/` and expose `python -m pc_optimizer crew <command> --json` as a tool. |
+| **DeepSeek harness** | Register the skill and the JSON CLI in the harness tool manifest; same model-agnostic interface, no DeepSeek-specific path needed. |
 | **Kiro Crew** | Copy `skills/pc-optimizer/` into the Kiro skills directory. Agents invoke actions through `python -m pc_optimizer crew <command> --json`. |
 | **Claude (Claude Code / Desktop)** | Add `skills/pc-optimizer/SKILL.md` to your skills, or wrap `python -m pc_optimizer crew ... --json` as a command / MCP tool so Claude can call it. |
 | **ChatGPT** | Expose the `crew ... --json` commands as function-calling tools (or a local MCP bridge), and provide `SKILL.md` as a custom instruction for context. |
@@ -51,6 +53,23 @@ PC Optimizer exposes three stable surfaces that any assistant or editor can driv
 
 All agent surfaces return structured JSON and never require elevation for read only telemetry.
 Power and priority changes use the existing Windows APIs only; no game memory is read or injected.
+
+### Terminal guard
+
+A console window flashing on the main display never steals focus: the terminal guard hides,
+logs and side-routes stray consoles, reopens any that turn out to need input, and can be toggled
+or driven from any harness.
+
+```bash
+python -m pc_optimizer terminal-guard          # run the guard
+python -m pc_optimizer terminal-guard off       # toggle off (live)
+python -m pc_optimizer terminal-guard on        # toggle on
+python -m pc_optimizer terminal-guard status    # show enabled state + log path
+python -m pc_optimizer terminal-guard restore   # reopen hidden terminals
+```
+
+Per-harness setup for Command Core, Hermes, Claude, ChatGPT, DeepSeek and Kiro Crew is in
+[docs/AGENT_INTEGRATIONS.md](docs/AGENT_INTEGRATIONS.md).
 
 A high-performance, low-level resource allocation engine, hardware power controller, and desktop dashboard designed to prioritize **Real Physical RAM** and **CPU Cycles** to active games, automatically route **new apps and auxiliary windows to a Side Display** (protecting the main gaming display from interruptions), record **comprehensive hardware benchmarks (Avg FPS, 1% Lows, Ping, Per-Device Wattage, Hardware Settings)**, enforce strict **PSU Power Safety caps (< 275W on 300W PSU)**, diagnose and resolve **Anti-Cheat UEFI requirements (VAN9003)**, accelerate **asset loading pipelines**, inspect **100% offline Hardware Specifications & Temperatures**, provide **In-Game Graphics Settings Optimization Guides (Urban Map Texture Downsampling, MIP Streaming, Garbage Collection Buffers)**, while delegating background applications, AI models, and browsers to the **Paging File / Swap**.
 

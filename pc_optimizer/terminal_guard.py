@@ -8,16 +8,20 @@ it to a side display, so a flashing terminal never steals focus from the main
 
 Detection is event driven through a Win32 WinEvent hook (EVENT_OBJECT_SHOW and
 EVENT_SYSTEM_FOREGROUND) rather than polling, so a window is acted on as it
-appears instead of up to a poll interval later. The pure decision logic
-(``is_console_window``, ``wants_user_input``, ``decide_action``) is importable
-and testable on any platform; the Win32 plumbing only runs on Windows.
+appears instead of up to a poll interval later. The guard can be toggled live
+through the ``terminal_guard_enabled`` setting, every hidden window is tracked
+so it can be reopened on demand, and a terminal that survives longer than a
+brief flash is reopened automatically on the assumption it wants input.
+
+The pure decision logic (``is_console_window``, ``wants_user_input``,
+``decide_action``) is importable and testable on any platform; the Win32
+plumbing only runs on Windows.
 """
 from __future__ import annotations
 
 import ctypes
 import json
 import os
-import sys
 import threading
 import time
 from ctypes import wintypes as wt
@@ -53,11 +57,19 @@ WINEVENT_OUTOFCONTEXT = 0x0000
 WINEVENT_SKIPOWNPROCESS = 0x0002
 OBJID_WINDOW = 0
 SW_HIDE = 0
+SW_SHOWNA = 8          # show without activating (never steal focus on restore)
 WM_QUIT = 0x0012
 SWP_NOACTIVATE = 0x0010
 SWP_NOZORDER = 0x0004
 SWP_NOOWNERZORDER = 0x0200
 SWP_ASYNCWINDOWPOS = 0x4000
+
+# Settings keys (shared with the side display router's preference).
+SETTING_ENABLED = "terminal_guard_enabled"
+SETTING_PREFERENCE = "side_display_preference"
+# A real flash exits well under this; a survivor is assumed to want input.
+GRACE_SECONDS = 4.0
+REFRESH_SECONDS = 2.0
 
 LOG_PATH = store.DATA_DIR / "terminal-guard.jsonl"
 LOG_MAX_BYTES = 512 * 1024
@@ -108,6 +120,81 @@ def decide_action(is_terminal: bool, input_wanted: bool, has_side_display: bool)
 
 
 # --------------------------------------------------------------------------- #
+# Win32 primitives shared by the guard and the stateless restore helper.
+# --------------------------------------------------------------------------- #
+def _user32():
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    u.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    u.IsWindow.argtypes = [wt.HWND]
+    u.IsWindowVisible.argtypes = [wt.HWND]
+    u.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
+    u.EnumWindows.argtypes = [ctypes.c_void_p, wt.LPARAM]
+    u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    u.GetWindowThreadProcessId.restype = wt.DWORD
+    u.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
+                               ctypes.c_int, ctypes.c_int, wt.UINT]
+    u.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    return u
+
+
+def _class_name(u, hwnd):
+    buf = ctypes.create_unicode_buffer(128)
+    u.GetClassNameW(hwnd, buf, 128)
+    return buf.value
+
+
+def _route_to_side(u, hwnd, side):
+    from . import screen_protection as sp
+    rect = wt.RECT()
+    if u.GetWindowRect(hwnd, ctypes.byref(rect)):
+        w, h = rect.right - rect.left, rect.bottom - rect.top
+    else:
+        w, h = 900, 500
+    target = sp.placed_rect(side, w, h)
+    u.SetWindowPos(hwnd, 0, target[0], target[1], target[2] - target[0], target[3] - target[1],
+                   SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS)
+
+
+def _side_display(preference="auto"):
+    try:
+        from . import display_manager, screen_protection as sp
+        return sp.select_side(display_manager.get_all_monitors(), preference)
+    except Exception:
+        return None
+
+
+def restore_hidden_consoles(preference="auto") -> int:
+    """Reopen every currently hidden console window (stateless, callable from
+    any process, e.g. the CLI). Shown without activation; routed to a side
+    display when one is available. Returns the number reopened."""
+    if os.name != "nt":
+        return 0
+    u = _user32()
+    side = _side_display(preference)
+    restored = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def visit(hwnd, _):
+        try:
+            if not u.IsWindowVisible(hwnd):
+                cls = _class_name(u, hwnd).strip().lower()
+                if cls in CONSOLE_CLASSES:
+                    u.ShowWindow(hwnd, SW_SHOWNA)
+                    if side is not None:
+                        _route_to_side(u, hwnd, side)
+                    restored.append(int(hwnd))
+        except Exception:
+            pass
+        return True
+
+    try:
+        u.EnumWindows(visit, 0)
+    except Exception:
+        pass
+    return len(restored)
+
+
+# --------------------------------------------------------------------------- #
 # Win32 guard.
 # --------------------------------------------------------------------------- #
 _WINEVENTPROC = ctypes.WINFUNCTYPE(
@@ -124,6 +211,7 @@ class TerminalGuardWatch:
         self.enabled = enabled
         self._running = False
         self._thread = None
+        self._refresh_thread = None
         self._thread_id = None
         self._hooks = []
         self._proc = None  # keep a reference so the callback is not garbage collected
@@ -133,8 +221,10 @@ class TerminalGuardWatch:
         self._mutex = None
         self._status = None
         self._seen = {}
+        self._hidden = {}  # hwnd -> {epoch, pid, process, title}
+        self._lock = threading.Lock()
         self._log_lock = threading.Lock()
-        self.stats = {"observed": 0, "hidden": 0, "routed": 0, "left_visible": 0}
+        self.stats = {"observed": 0, "hidden": 0, "routed": 0, "left_visible": 0, "restored": 0}
 
     # -- lifecycle -------------------------------------------------------- #
     def start(self):
@@ -154,9 +244,13 @@ class TerminalGuardWatch:
             self._status = "managed_by_existing_guard"
             return self
         self._mutex = (k, handle)
+        self._load_settings()
         self._running = True
         self._thread = threading.Thread(target=self._run, daemon=True, name="TerminalGuard")
         self._thread.start()
+        self._refresh_thread = threading.Thread(target=self._refresh_loop, daemon=True,
+                                                 name="TerminalGuardRefresh")
+        self._refresh_thread.start()
         return self
 
     def stop(self):
@@ -178,26 +272,75 @@ class TerminalGuardWatch:
     def is_alive(self):
         return bool(self._running and self._thread and self._thread.is_alive())
 
+    # -- settings and periodic upkeep ------------------------------------- #
+    def _load_settings(self):
+        try:
+            s = store.load_settings()
+            self.enabled = bool(s.get(SETTING_ENABLED, self.enabled))
+            self.preference = s.get(SETTING_PREFERENCE, self.preference)
+        except (OSError, ValueError):
+            pass
+
+    def _refresh_loop(self):
+        while self._running:
+            time.sleep(REFRESH_SECONDS)
+            if not self._running:
+                break
+            self._load_settings()
+            try:
+                self._auto_restore_survivors()
+            except Exception:
+                pass
+
+    def _auto_restore_survivors(self):
+        """A terminal we hid that is still alive after the grace window probably
+        wanted input: reopen it on a side display and record it."""
+        now = time.time()
+        with self._lock:
+            items = list(self._hidden.items())
+        for hwnd, rec in items:
+            try:
+                if not self._u or not self._u.IsWindow(hwnd):
+                    with self._lock:
+                        self._hidden.pop(hwnd, None)
+                    continue
+                if now - rec["epoch"] < GRACE_SECONDS:
+                    continue
+                if self._u.IsWindowVisible(hwnd):
+                    with self._lock:
+                        self._hidden.pop(hwnd, None)
+                    continue
+                self._u.ShowWindow(hwnd, SW_SHOWNA)
+                side = _side_display(self.preference)
+                if side is not None:
+                    _route_to_side(self._u, hwnd, side)
+                with self._lock:
+                    self._hidden.pop(hwnd, None)
+                self.stats["restored"] += 1
+                self._log({**rec, "epoch": now, "wants_input": True,
+                           "action": "restored_survivor", "hwnd": int(hwnd)})
+            except Exception:
+                with self._lock:
+                    self._hidden.pop(hwnd, None)
+
+    def restore_all(self) -> int:
+        """Reopen every window this guard hid that is still alive."""
+        count = restore_hidden_consoles(self.preference)
+        with self._lock:
+            self._hidden.clear()
+        self.stats["restored"] += count
+        return count
+
     # -- message loop ----------------------------------------------------- #
     def _run(self):
-        self._u = ctypes.WinDLL("user32", use_last_error=True)
+        self._u = _user32()
+        self._u.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
         self._k = ctypes.WinDLL("kernel32", use_last_error=True)
         self._u.SetWinEventHook.restype = wt.HANDLE
         self._u.SetWinEventHook.argtypes = [
             wt.DWORD, wt.DWORD, wt.HMODULE, _WINEVENTPROC,
             wt.DWORD, wt.DWORD, wt.DWORD,
         ]
-        self._u.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
-        self._u.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
-        self._u.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
-        self._u.GetWindowThreadProcessId.restype = wt.DWORD
-        self._u.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
-        self._u.SetWindowPos.argtypes = [
-            wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, wt.UINT,
-        ]
-        self._u.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
-
         self._thread_id = self._k.GetCurrentThreadId()
         self._proc = _WINEVENTPROC(self._on_event)
         for event in (EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND):
@@ -232,8 +375,6 @@ class TerminalGuardWatch:
         try:
             self._handle_window(int(hwnd))
         except Exception:
-            # The guard must never crash the host; a failed decision is logged
-            # only when we have enough context, otherwise it is swallowed.
             pass
 
     def _handle_window(self, hwnd):
@@ -244,7 +385,6 @@ class TerminalGuardWatch:
         proc_name, args = self._process(pid)
         if not is_console_window(class_name, proc_name):
             return
-        # Debounce repeated SHOW/FOREGROUND events for the same window.
         now = time.time()
         if now - self._seen.get(hwnd, 0) < 1.0:
             return
@@ -253,57 +393,34 @@ class TerminalGuardWatch:
             self._seen = {h: t for h, t in self._seen.items() if now - t < 10}
 
         input_wanted = wants_user_input(proc_name, args)
-        side = self._side_display()
+        side = _side_display(self.preference)
         action = decide_action(True, input_wanted, side is not None)
         result = self._apply(hwnd, action, side)
-        self.stats["observed"] += 1
+        record = {"epoch": now, "pid": pid, "process": proc_name,
+                  "class": class_name, "title": self._title(hwnd)}
         if result == "hide":
+            with self._lock:
+                self._hidden[hwnd] = record
             self.stats["hidden"] += 1
         elif result == "side_display":
             self.stats["routed"] += 1
         else:
             self.stats["left_visible"] += 1
-        self._log({
-            "epoch": now,
-            "pid": pid,
-            "process": proc_name,
-            "class": class_name,
-            "title": self._title(hwnd),
-            "wants_input": input_wanted,
-            "action": result,
-        })
+        self.stats["observed"] += 1
+        self._log({**record, "wants_input": input_wanted, "action": result, "hwnd": int(hwnd)})
 
     def _apply(self, hwnd, action, side):
         if action == "hide":
             self._u.ShowWindow(hwnd, SW_HIDE)
             return "hide"
         if action == "side_display" and side is not None:
-            from . import screen_protection as sp
-            rect = wt.RECT()
-            if self._u.GetWindowRect(hwnd, ctypes.byref(rect)):
-                w, h = rect.right - rect.left, rect.bottom - rect.top
-            else:
-                w, h = 900, 500
-            target = sp.placed_rect(side, w, h)
-            self._u.SetWindowPos(
-                hwnd, 0, target[0], target[1], target[2] - target[0], target[3] - target[1],
-                SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
-            )
+            _route_to_side(self._u, hwnd, side)
             return "side_display"
         return "leave_visible_logged"
 
     # -- helpers ---------------------------------------------------------- #
-    def _side_display(self):
-        try:
-            from . import display_manager, screen_protection as sp
-            return sp.select_side(display_manager.get_all_monitors(), self.preference)
-        except Exception:
-            return None
-
     def _class_name(self, hwnd):
-        buf = ctypes.create_unicode_buffer(128)
-        self._u.GetClassNameW(hwnd, buf, 128)
-        return buf.value
+        return _class_name(self._u, hwnd)
 
     def _title(self, hwnd):
         buf = ctypes.create_unicode_buffer(256)
@@ -321,7 +438,6 @@ class TerminalGuardWatch:
         try:
             p = psutil.Process(pid)
             name = p.name()
-            # A console host reflects the hosted shell; look at the real child/parent.
             if name.lower() == "conhost.exe":
                 try:
                     kids = p.children()
@@ -345,3 +461,20 @@ class TerminalGuardWatch:
                     fh.write(json.dumps(record, ensure_ascii=False) + "\n")
             except OSError:
                 pass
+
+
+def set_enabled(value: bool) -> bool:
+    """Persist the guard on/off toggle; the running guard picks it up live."""
+    try:
+        settings = store.load_settings()
+        settings[SETTING_ENABLED] = bool(value)
+        return store.save_settings(settings)
+    except (OSError, ValueError):
+        return False
+
+
+def is_enabled() -> bool:
+    try:
+        return bool(store.load_settings().get(SETTING_ENABLED, True))
+    except (OSError, ValueError):
+        return True

@@ -52,3 +52,21 @@ def test_decide_action_keeps_interactive_visible_when_no_side_display():
 
 def test_non_terminal_action_is_ignore():
     assert tg.decide_action(False, input_wanted=False, has_side_display=True) == "ignore"
+
+
+def test_toggle_round_trips_through_settings(monkeypatch):
+    saved = {}
+    monkeypatch.setattr(tg.store, "load_settings", lambda: dict(saved))
+
+    def _save(s):
+        saved.clear()
+        saved.update(s)
+        return True
+
+    monkeypatch.setattr(tg.store, "save_settings", _save)
+    assert tg.is_enabled() is True              # default on when unset
+    assert tg.set_enabled(False) is True
+    assert saved.get("terminal_guard_enabled") is False
+    assert tg.is_enabled() is False
+    tg.set_enabled(True)
+    assert tg.is_enabled() is True
