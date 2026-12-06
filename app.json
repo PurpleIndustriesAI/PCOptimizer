@@ -28,7 +28,31 @@
   "skills": [
     "skills/pc-optimizer"
   ],
-  "permissions": {},
+  "permissions": {
+    "api": [
+      "/api/apps/pc-optimizer/status",
+      "/api/apps/pc-optimizer/terminal-guard"
+    ],
+    "storage": true
+  },
+  "ui": {
+    "entry": "index.mjs",
+    "pages": [
+      {
+        "route": "/apps/pc-optimizer",
+        "label": "PC Optimizer",
+        "iconUrl": "icon.svg"
+      }
+    ],
+    "sidebar": {
+      "order": 40
+    }
+  },
+  "backend": {
+    "hooks": {
+      "routes": "backend.routes:register_routes"
+    }
+  },
   "entryPoints": {
     "cli": "pc-optimizer",
     "gui": "pc-optimizer-gui",
