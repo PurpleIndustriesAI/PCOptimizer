@@ -136,6 +136,8 @@ def main() -> None:
     tg_parser.add_argument("tg_action", nargs="?", default="run",
                            choices=["run", "on", "off", "status", "restore"],
                            help="run the guard, toggle it on/off, show status, or reopen hidden terminals")
+    tw_parser = subparsers.add_parser("threat-scan", help="Scan for resource-hog and spyware/evasion processes (read-only)")
+    tw_parser.add_argument("--seconds", type=float, default=5.0, help="sampling window (1-20s)")
     responsive = subparsers.add_parser("responsive-apps", help="Inspect or apply selected app responsiveness")
     responsive.add_argument("action", choices=("status", "apply"))
 
@@ -364,6 +366,9 @@ def main() -> None:
                     _time.sleep(3600)
             except KeyboardInterrupt:
                 guard.stop()
+    elif args.subcommand == "threat-scan":
+        from . import threat_watch
+        print(json.dumps(threat_watch.scan(seconds=getattr(args, "seconds", 5.0)), indent=2))
     elif args.subcommand in ("trim-all", "flush-non-game"):
         print(json.dumps(cmd_flush_non_game(), indent=2))
     elif args.subcommand == "prioritize":
