@@ -266,11 +266,15 @@ def run_all(execute=False, callback=None, log_directory=None, launch=False):
     logger.log('maintenance', 'started', 'Maintenance started in EXECUTE mode; no game process will be closed.' if execute else 'Maintenance dry run; no files or processes will be changed.')
     try:
         source = Path(os.path.expandvars(r'%USERPROFILE%\Projects\pc-optimizer'))
-        destination = Path(r'D:\Projects\pc-optimizer')
-        if execute:
-            result['move'] = move_verified(source, destination, logger)
+        move_dest = os.environ.get('PCOPTIMIZER_MOVE_DEST', '')
+        if move_dest:
+            destination = Path(move_dest)
+            if execute:
+                result['move'] = move_verified(source, destination, logger)
+            else:
+                logger.log('move_c_to_d', 'planned', f'{source} -> {destination}')
         else:
-            logger.log('move_c_to_d', 'planned', f'{source} -> {destination}')
+            logger.log('move_c_to_d', 'skipped', 'No PCOPTIMIZER_MOVE_DEST configured; self-relocation skipped.')
 
         game = steam_library.installed_games().get('4000')
         if not game:

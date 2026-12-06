@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -98,11 +99,13 @@ class HangTracker:
 
 
 def _archive_old_journals(keep_days: int = 2) -> None:
-    """Move journal files older than keep_days off C: into D:\\Projects\\pc-optimizer\\archive\\journal when available."""
+    """Move journal files older than keep_days to the archive configured by
+    PCOPTIMIZER_JOURNAL_ARCHIVE; delete them when no archive is configured."""
     try:
         cutoff = time.time() - keep_days * 86400
-        d_archive = Path(r"D:\Projects\pc-optimizer\archive\journal")
-        use_d = Path(r"D:\Projects\pc-optimizer").is_dir()
+        archive_env = os.environ.get("PCOPTIMIZER_JOURNAL_ARCHIVE")
+        d_archive = Path(archive_env) if archive_env else None
+        use_d = d_archive is not None
         if use_d:
             d_archive.mkdir(parents=True, exist_ok=True)
         for p in JOURNAL.glob("journal-*.jsonl"):
