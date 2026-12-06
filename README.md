@@ -1,8 +1,9 @@
 > Current repair: FPS is now measured from PresentMon events. Old synthesized FPS values are unverified. See [measured gaming tools](docs/GAMING_TOOLS.md) for the gallery, addon repair, display methods, measurement limits, and validation. Earlier release descriptions below do not establish measured performance gains.
 
-# PC Optimizer ⚡
+# PC Optimizer
 
-[![CI Tests](https://img.shields.io/badge/tests-638%20passed%2C%203%20xfail-brightgreen.svg)]()
+A local performance monitoring and diagnostic workspace. Review platform support and obtain owner approval before applying hardware or operating system changes. Earlier benchmark and release statements are historical, not fresh measurements. See [Engineering standards](AGENTS.md) and [Direct release verification](docs/DirectReleaseVerification.md).
+
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue.svg)]()
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
@@ -270,7 +271,7 @@ python -m pc_optimizer side-display sweep
 
 ---
 
-## 📦 Multi-Platform Releases (Windows, Linux, macOS)
+## Releases for Windows, Linux and macOS
 
 PC Optimizer provides dedicated, production-ready distributions for all major desktop and server operating systems:
 
