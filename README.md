@@ -277,16 +277,16 @@ PC Optimizer provides dedicated, production-ready distributions for all major de
 
 | Platform | Distribution Package | Description |
 | :--- | :--- | :--- |
-| **🪟 Windows (x64)** | [`PCOptimizer-v1.5.0-windows-x64.zip`](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0) / [`PCOptimizer.exe`](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0) | Standalone Windows 10/11 executable with Win32 kernel hooks, NVML GPU power capping, and system tray. |
-| **🐧 Linux (x86_64)** | [`PCOptimizer-v1.5.0-linux-x86_64.tar.gz`](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0) | Portable distribution with `run.sh` launcher, 1-click desktop app menu installer (`setup_linux.sh`), and XDG autostart. |
-| **🍏 macOS (Universal)**| [`PCOptimizer-v1.5.0-macos-universal.tar.gz`](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0) | Double-clickable `run.command` bundle, 1-click `setup_mac.sh` application installer, and LaunchAgent daemon. |
-| **🐍 Universal Wheel** | [`pc_optimizer-1.5.0-py3-none-any.whl`](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0) | Pure Python wheel installable via `pip install pc_optimizer-1.5.0-py3-none-any.whl`. |
-| **📦 Source Tarball** | [`pc_optimizer-1.5.0.tar.gz`](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0) | Standard source distribution for package maintainers and custom builds. |
+| **🪟 Windows (x64)** | [`PCOptimizer-v1.5.0-windows-x64.zip`](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0) / [`PCOptimizer.exe`](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0) | Standalone Windows 10/11 executable with Win32 kernel hooks, NVML GPU power capping, and system tray. |
+| **🐧 Linux (x86_64)** | [`PCOptimizer-v1.5.0-linux-x86_64.tar.gz`](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0) | Portable distribution with `run.sh` launcher, 1-click desktop app menu installer (`setup_linux.sh`), and XDG autostart. |
+| **🍏 macOS (Universal)**| [`PCOptimizer-v1.5.0-macos-universal.tar.gz`](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0) | Double-clickable `run.command` bundle, 1-click `setup_mac.sh` application installer, and LaunchAgent daemon. |
+| **🐍 Universal Wheel** | [`pc_optimizer-1.5.0-py3-none-any.whl`](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0) | Pure Python wheel installable via `pip install pc_optimizer-1.5.0-py3-none-any.whl`. |
+| **📦 Source Tarball** | [`pc_optimizer-1.5.0.tar.gz`](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0) | Standard source distribution for package maintainers and custom builds. |
 
 ---
 
 ### 🪟 Windows Quick Start
-1. Download `PCOptimizer-v1.5.0-windows-x64.zip` from [GitHub Releases](https://github.com/BarnsL/pc-optimizer/releases/tag/v1.5.0).
+1. Download `PCOptimizer-v1.5.0-windows-x64.zip` from [GitHub Releases](https://github.com/PurpleIndustriesAI/PCOptimizer/releases/tag/v1.5.0).
 2. Extract the archive and run `PCOptimizer.exe` (or run `pythonw "PC Optimizer.pyw"`).
 3. The dashboard opens directly on your side display, keeping the main screen clear for games.
 
@@ -347,8 +347,12 @@ All 54 test cases verify:
 ---
 
 ## 📄 License
-MIT License. Created by BarnsL & Command Core.
+MIT License. Created by PurpleIndustriesAI & Command Core.
 
+
+Common issues, terminal flash guard, error sound tracing, and bulk download throttling: [offline guide](docs/COMMON_ISSUES.html), [Markdown instructions](docs/COMMON_ISSUES.md).
+
+Six harness integration (Command Core, Kiro Crew, Hermes, Claude, ChatGPT, DeepSeek): [agent integrations](docs/AGENT_INTEGRATIONS.md).
 
 Automatic GMod CPU performance: [offline guide](docs/GmodCpuPerformance.html), [agent notes](docs/GmodCpuPerformance.md).
 

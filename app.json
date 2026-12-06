@@ -31,7 +31,8 @@
   "permissions": {
     "api": [
       "/api/apps/pc-optimizer/status",
-      "/api/apps/pc-optimizer/terminal-guard"
+      "/api/apps/pc-optimizer/terminal-guard",
+      "/api/apps/pc-optimizer/settings"
     ],
     "storage": true
   },

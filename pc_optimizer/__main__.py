@@ -27,6 +27,10 @@ else:
     _terminal_guard = TerminalGuardWatch().start()
     from .sound_events import SoundEventWatch
     _sound_events = SoundEventWatch().start()
+    from .app_hang_watch import AppHangWatch
+    _app_hang = AppHangWatch().start()
+    from .latency_monitor import LatencyMonitor
+    _latency = LatencyMonitor().start()
     from .app import main
     try:
         main()
@@ -36,3 +40,5 @@ else:
         _gmod_cpu.stop()
         _terminal_guard.stop()
         _sound_events.stop()
+        _app_hang.stop()
+        _latency.stop()

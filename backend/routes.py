@@ -1,9 +1,9 @@
 """PC Optimizer Command Core dashboard page backend.
 
-Serves live status and a terminal-guard toggle for the sidebar page. Reads and
-writes PC Optimizer's own settings/state under %LOCALAPPDATA%\\PCOptimizer, so
-the dashboard toggle drives the same setting the running guard reads. No import
-of the desktop package is required, keeping the gateway backend self-contained.
+Serves live status and user controls for the Command Core sidebar page:
+terminal guard toggle, bulk download throttling while gaming (never pauses),
+latency monitor toggle and adjustable thresholds, recent console logs, and
+recent Windows error sound / audio ding logs.
 """
 import asyncio
 import json
@@ -20,6 +20,8 @@ from codex_crew.dashboard.handlers._shared import (
 STATE_DIR = Path(os.path.expandvars(r"%LOCALAPPDATA%")) / "PCOptimizer"
 SETTINGS = STATE_DIR / "settings.json"
 GUARD_LOG = STATE_DIR / "terminal-guard.jsonl"
+SOUND_LOG = STATE_DIR / "sound-events.jsonl"
+LATENCY_LOG = STATE_DIR / "latency.jsonl"
 
 
 def _load_settings():
@@ -37,29 +39,49 @@ def _save_settings(data):
     tmp.replace(SETTINGS)
 
 
-def _guard_summary():
-    actions, recent = {}, []
+def _tail_jsonl(path: Path, limit: int = 12):
+    out = []
     try:
-        for line in GUARD_LOG.read_text(encoding="utf-8").splitlines()[-300:]:
+        for line in path.read_text(encoding="utf-8").splitlines()[-limit:]:
             try:
-                rec = json.loads(line)
+                out.append(json.loads(line))
             except ValueError:
                 continue
-            action = rec.get("action", "?")
-            actions[action] = actions.get(action, 0) + 1
-            recent.append({"process": rec.get("process"), "action": action,
-                           "wants_input": rec.get("wants_input"), "title": rec.get("title")})
     except OSError:
         pass
+    return out
+
+
+def _guard_summary():
+    actions, recent = {}, []
+    for rec in _tail_jsonl(GUARD_LOG, 300):
+        action = rec.get("action", "?")
+        actions[action] = actions.get(action, 0) + 1
+        recent.append({
+            "process": rec.get("process"),
+            "parent_process": rec.get("parent_process"),
+            "action": action,
+            "wants_input": rec.get("wants_input"),
+            "title": rec.get("title"),
+        })
     return {"actions": actions, "recent": recent[-12:]}
 
 
 def _status():
     s = _load_settings()
+    lat_recent = _tail_jsonl(LATENCY_LOG, 1)
+    warn_ms = float(s.get("latency_warn_ms", 120.0))
     return {
         "terminal_guard_enabled": bool(s.get("terminal_guard_enabled", True)),
         "side_display_routing": bool(s.get("side_display_routing", True)),
         "side_display_preference": s.get("side_display_preference", "auto"),
+        "download_throttle_enabled": bool(s.get("download_throttle_enabled", True)),
+        "download_throttle_kbps": int(s.get("download_throttle_kbps", 2000)),
+        "latency_monitor_enabled": bool(s.get("latency_monitor_enabled", True)),
+        "latency_warn_ms": warn_ms,
+        "latency_bad_ms": float(s.get("latency_bad_ms", warn_ms * 2.0)),
+        "latest_latency": lat_recent[-1] if lat_recent else None,
+        "recent_sounds": _tail_jsonl(SOUND_LOG, 10),
         "state_dir": str(STATE_DIR),
         "guard": _guard_summary(),
     }
@@ -113,8 +135,58 @@ async def post_terminal_guard(request, ctx):
         return web.json_response({"error": "Could not update the setting."}, status=503)
 
 
+_ALLOWED_KEYS = {
+    "terminal_guard_enabled",
+    "download_throttle_enabled",
+    "download_throttle_kbps",
+    "latency_monitor_enabled",
+    "latency_warn_ms",
+    "latency_bad_ms",
+}
+
+
+async def post_settings(request, ctx):
+    denied = await _owner_gate(request)
+    if denied is not None:
+        return denied
+    if request.content_type != "application/json" or request.content_length is None or request.content_length > 2048:
+        return web.json_response({"error": "Use a bounded JSON request."}, status=400)
+    if not check_origin(request, require=True, fallback_header="Referer"):
+        return web.json_response({"error": "Cross-origin requests are refused."}, status=403)
+    try:
+        raw = await request.read()
+        if len(raw) > 2048:
+            raise ValueError()
+        body = json.loads(raw)
+        if not isinstance(body, dict) or not body or not set(body).issubset(_ALLOWED_KEYS):
+            raise ValueError()
+
+        def _apply():
+            s = _load_settings()
+            for key, val in body.items():
+                if key.endswith("_enabled"):
+                    if type(val) is not bool:
+                        raise ValueError()
+                    s[key] = val
+                elif key == "download_throttle_kbps":
+                    n = int(val)
+                    s[key] = max(250, min(100000, n))
+                elif key in ("latency_warn_ms", "latency_bad_ms"):
+                    f = float(val)
+                    s[key] = max(20.0, min(10000.0, f))
+            _save_settings(s)
+            return _status()
+
+        return web.json_response(await asyncio.to_thread(_apply), headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid setting payload."}, status=400)
+    except Exception:
+        return web.json_response({"error": "Could not update settings."}, status=503)
+
+
 def register_routes(ctx):
     return [
         AppRoute("GET", "/status", get_status),
         AppRoute("POST", "/terminal-guard", post_terminal_guard),
+        AppRoute("POST", "/settings", post_settings),
     ]

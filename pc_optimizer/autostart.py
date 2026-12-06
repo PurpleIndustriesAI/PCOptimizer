@@ -2,7 +2,7 @@
 
 Enables or disables automatic launch on system startup across:
 - Windows: HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run
-- macOS:   ~/Library/LaunchAgents/io.github.barnsl.pcoptimizer.plist
+- macOS:   ~/Library/LaunchAgents/io.github.purpleindustriesai.pcoptimizer.plist
 - Linux:   ~/.config/autostart/pc-optimizer.desktop
 """
 
@@ -51,7 +51,7 @@ def is_autostart_enabled() -> bool:
         except OSError:
             return False
     elif sys.platform == "darwin":
-        plist = Path.home() / "Library" / "LaunchAgents" / "io.github.barnsl.pcoptimizer.plist"
+        plist = Path.home() / "Library" / "LaunchAgents" / "io.github.purpleindustriesai.pcoptimizer.plist"
         return plist.exists()
     else:
         desktop = Path.home() / ".config" / "autostart" / "pc-optimizer.desktop"
@@ -100,13 +100,13 @@ def enable_autostart() -> bool:
         elif sys.platform == "darwin":
             agent_dir = Path.home() / "Library" / "LaunchAgents"
             agent_dir.mkdir(parents=True, exist_ok=True)
-            plist = agent_dir / "io.github.barnsl.pcoptimizer.plist"
+            plist = agent_dir / "io.github.purpleindustriesai.pcoptimizer.plist"
             content = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>io.github.barnsl.pcoptimizer</string>
+    <string>io.github.purpleindustriesai.pcoptimizer</string>
     <key>ProgramArguments</key>
     <array>
         <string>{sys.executable}</string>
@@ -165,7 +165,7 @@ def disable_autostart() -> bool:
                 pass
             return True
         elif sys.platform == "darwin":
-            plist = Path.home() / "Library" / "LaunchAgents" / "io.github.barnsl.pcoptimizer.plist"
+            plist = Path.home() / "Library" / "LaunchAgents" / "io.github.purpleindustriesai.pcoptimizer.plist"
             plist.unlink(missing_ok=True)
             return True
         else:
