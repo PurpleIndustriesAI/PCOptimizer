@@ -140,6 +140,7 @@ def main() -> None:
     tw_parser.add_argument("--seconds", type=float, default=5.0, help="sampling window (1-20s)")
     sl_parser = subparsers.add_parser("sound-log", help="Show logged Windows device/error-sound events")
     sl_parser.add_argument("--limit", type=int, default=30, help="how many recent events to show")
+    subparsers.add_parser("sound-watch", help="Run the device/error-sound event logger")
     responsive = subparsers.add_parser("responsive-apps", help="Inspect or apply selected app responsiveness")
     responsive.add_argument("action", choices=("status", "apply"))
 
@@ -374,6 +375,16 @@ def main() -> None:
     elif args.subcommand == "sound-log":
         from . import sound_events
         print(json.dumps(sound_events.recent_events(getattr(args, "limit", 30)), indent=2))
+    elif args.subcommand == "sound-watch":
+        import time as _time
+        from .sound_events import SoundEventWatch
+        w = SoundEventWatch().start()
+        print(json.dumps({"sound_watch": "active" if w.is_alive() else "inactive"}))
+        try:
+            while w.is_alive():
+                _time.sleep(3600)
+        except KeyboardInterrupt:
+            w.stop()
     elif args.subcommand in ("trim-all", "flush-non-game"):
         print(json.dumps(cmd_flush_non_game(), indent=2))
     elif args.subcommand == "prioritize":
