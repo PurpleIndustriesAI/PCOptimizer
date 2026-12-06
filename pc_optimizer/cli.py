@@ -138,6 +138,8 @@ def main() -> None:
                            help="run the guard, toggle it on/off, show status, or reopen hidden terminals")
     tw_parser = subparsers.add_parser("threat-scan", help="Scan for resource-hog and spyware/evasion processes (read-only)")
     tw_parser.add_argument("--seconds", type=float, default=5.0, help="sampling window (1-20s)")
+    sl_parser = subparsers.add_parser("sound-log", help="Show logged Windows device/error-sound events")
+    sl_parser.add_argument("--limit", type=int, default=30, help="how many recent events to show")
     responsive = subparsers.add_parser("responsive-apps", help="Inspect or apply selected app responsiveness")
     responsive.add_argument("action", choices=("status", "apply"))
 
@@ -369,6 +371,9 @@ def main() -> None:
     elif args.subcommand == "threat-scan":
         from . import threat_watch
         print(json.dumps(threat_watch.scan(seconds=getattr(args, "seconds", 5.0)), indent=2))
+    elif args.subcommand == "sound-log":
+        from . import sound_events
+        print(json.dumps(sound_events.recent_events(getattr(args, "limit", 30)), indent=2))
     elif args.subcommand in ("trim-all", "flush-non-game"):
         print(json.dumps(cmd_flush_non_game(), indent=2))
     elif args.subcommand == "prioritize":

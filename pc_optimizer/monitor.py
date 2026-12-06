@@ -59,6 +59,8 @@ def main() -> int:
     terminal_guard = TerminalGuardWatch(
         preference=settings.get("side_display_preference", "auto"),
     ).start()
+    from .sound_events import SoundEventWatch
+    sound_events = SoundEventWatch().start()
     orientation = game_orientation.AutoOrientationSentinel()
     if orientation.enabled:
         orientation.start()

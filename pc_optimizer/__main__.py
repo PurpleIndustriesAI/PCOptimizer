@@ -25,6 +25,8 @@ else:
     _gmod_cpu = GmodCpuWatch().start()
     from .terminal_guard import TerminalGuardWatch
     _terminal_guard = TerminalGuardWatch().start()
+    from .sound_events import SoundEventWatch
+    _sound_events = SoundEventWatch().start()
     from .app import main
     try:
         main()
@@ -33,3 +35,4 @@ else:
         _launch_resolution.stop()
         _gmod_cpu.stop()
         _terminal_guard.stop()
+        _sound_events.stop()

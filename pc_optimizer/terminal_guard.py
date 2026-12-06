@@ -393,11 +393,6 @@ class TerminalGuardWatch:
         proc_name, args = self._process(pid)
         if not is_console_window(class_name, proc_name):
             return
-        # Only act on a console that is actually stealing focus right now. A
-        # background daemon console that never takes the foreground is left
-        # alone, which prevents hiding/thrashing hidden background services.
-        if not self._is_foreground(hwnd):
-            return
         now = time.time()
         if now - self._seen.get(hwnd, 0) < 1.0:
             return
@@ -406,11 +401,19 @@ class TerminalGuardWatch:
             self._seen = {h: t for h, t in self._seen.items() if now - t < 10}
 
         input_wanted = wants_user_input(proc_name, args)
+        record = {"epoch": now, "pid": pid, "process": proc_name,
+                  "class": class_name, "title": self._title(hwnd)}
+        self.stats["observed"] += 1
+        # Every console launch is logged so the user can review all flashes, even
+        # ones the guard does not act on. Only a console actually stealing focus
+        # is hidden/routed; a background daemon console is logged and left alone.
+        if not self._is_foreground(hwnd):
+            self._log({**record, "wants_input": input_wanted, "action": "observed",
+                       "foreground": False, "hwnd": int(hwnd)})
+            return
         side = _side_display(self.preference)
         action = decide_action(True, input_wanted, side is not None)
         result = self._apply(hwnd, action, side)
-        record = {"epoch": now, "pid": pid, "process": proc_name,
-                  "class": class_name, "title": self._title(hwnd)}
         if result == "hide":
             with self._lock:
                 self._hidden[hwnd] = record
@@ -420,8 +423,8 @@ class TerminalGuardWatch:
             self.stats["routed"] += 1
         else:
             self.stats["left_visible"] += 1
-        self.stats["observed"] += 1
-        self._log({**record, "wants_input": input_wanted, "action": result, "hwnd": int(hwnd)})
+        self._log({**record, "wants_input": input_wanted, "action": result,
+                   "foreground": True, "hwnd": int(hwnd)})
 
     def _apply(self, hwnd, action, side):
         if action == "hide":
